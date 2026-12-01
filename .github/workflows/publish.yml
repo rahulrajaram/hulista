@@ -6,14 +6,6 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
-      repository:
-        description: "Target package index"
-        type: choice
-        required: true
-        default: pypi
-        options:
-          - pypi
-          - testpypi
       ref:
         description: "Git ref to publish"
         required: false
@@ -24,11 +16,11 @@ permissions:
 
 jobs:
   publish:
-    name: Publish hulista to ${{ github.event_name == 'workflow_dispatch' && inputs.repository || 'pypi' }}
+    name: Publish hulista to PyPI
     runs-on: ubuntu-latest
     environment:
-      name: ${{ github.event_name == 'workflow_dispatch' && inputs.repository || 'pypi' }}
-      url: ${{ (github.event_name == 'workflow_dispatch' && inputs.repository == 'testpypi') && 'https://test.pypi.org/project/hulista/' || 'https://pypi.org/project/hulista/' }}
+      name: pypi
+      url: https://pypi.org/project/hulista/
     permissions:
       contents: read
       id-token: write
@@ -62,14 +54,6 @@ jobs:
           /tmp/hulista-smoke/bin/python -c "from hulista import Result, Ok, Err, PersistentMap, PersistentVector, sealed, Dispatcher, CollectorTaskGroup, updatable, with_update, Actor; import hulista; print('hulista', hulista.__version__)"
 
       - name: Publish package distributions to PyPI
-        if: github.event_name != 'workflow_dispatch' || inputs.repository == 'pypi'
         uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           packages-dir: hulista/dist
-
-      - name: Publish package distributions to TestPyPI
-        if: github.event_name == 'workflow_dispatch' && inputs.repository == 'testpypi'
-        uses: pypa/gh-action-pypi-publish@v1.14.3
-        with:
-          packages-dir: hulista/dist
-          repository-url: https://test.pypi.org/legacy/

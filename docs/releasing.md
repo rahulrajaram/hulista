@@ -25,10 +25,8 @@ Important implication:
 
 1. Update package metadata and `CHANGELOG.md`.
 2. Run local quality gates: `make test`, `make coverage`, `make typecheck`, `make deprecationcheck`, `make build`.
-3. Trigger a manual `Publish` workflow run against `testpypi` for the target ref.
-4. Verify package pages and install commands from TestPyPI.
-5. Push the release tag to publish to PyPI.
-6. Confirm the docs site and PyPI pages point to the same versioned story.
+3. Push the release tag to publish to PyPI.
+4. Install the released version in a clean environment and confirm that the docs and PyPI show the expected version.
 
 See the full checklist in the repository root:
 
