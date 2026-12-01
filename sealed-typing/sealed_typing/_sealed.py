@@ -213,7 +213,8 @@ def sealed(
 
         # Register any subclasses that were defined before @sealed was applied
         # (handles the case where subclasses exist in the same module already).
-        for existing_sub in target.__subclasses__():
+        existing_subclasses: list[type[Any]] = target.__subclasses__()
+        for existing_sub in existing_subclasses:
             if _is_allowed_module(
                 existing_sub.__module__,
                 sealed_module=target_any.__sealed_module__,

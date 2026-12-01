@@ -73,6 +73,15 @@ updates:
       - python
 
   - package-ecosystem: pip
+    directory: "/docs"
+    schedule:
+      interval: weekly
+      day: monday
+    labels:
+      - dependencies
+      - python
+
+  - package-ecosystem: pip
     directory: "/hulista"
     schedule:
       interval: weekly
