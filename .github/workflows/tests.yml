@@ -124,6 +124,29 @@ jobs:
       - name: Mypy
         run: make typecheck
 
+  pyright:
+    runs-on: ubuntu-latest
+    name: Pyright stub check
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install repo tooling
+        run: uv pip install --system pyright pydantic
+
+      - name: Pyright
+        run: |
+          PYTHONPATH="${{ github.workspace }}/asyncio-actors:${{ github.workspace }}/fp-combinators:${{ github.workspace }}/live-dispatch:${{ github.workspace }}/persistent-collections:${{ github.workspace }}/sealed-typing:${{ github.workspace }}/taskgroup-collect:${{ github.workspace }}/with-update:${{ github.workspace }}/hulista" \
+          pyright asyncio-actors/asyncio_actors fp-combinators/fp_combinators live-dispatch/live_dispatch persistent-collections/persistent_collections sealed-typing/sealed_typing taskgroup-collect/taskgroup_collect with-update/with_update hulista/hulista
+
   security:
     runs-on: ubuntu-latest
     name: Security audit
