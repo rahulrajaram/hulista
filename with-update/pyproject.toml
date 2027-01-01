@@ -21,7 +21,7 @@ Changelog = "https://github.com/rahulrajaram/hulista/blob/master/CHANGELOG.md"
 
 [project.optional-dependencies]
 pydantic = ["pydantic>=2.0"]
-dev = ["pytest>=9.2.0", "pytest-cov>=7.1.0", "pytest-benchmark>=5.3.1", "mypy>=2.4.1", "build>=1.6.1", "pydantic>=2.14.4"]
+dev = ["pytest>=9.2.0", "pytest-cov>=7.1.0", "pytest-benchmark>=5.3.1", "mypy>=2.5.0", "build>=1.6.1", "pydantic>=2.14.4"]
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.0 - 2027-01-01
+
+### Added
+
+- `fp-combinators`: `Result.tap(on_ok, on_err=None)` and `Result.tap_err(on_err)` for side-effects in pipelines without destructuring or re-wrapping (closes #51).
+- `persistent-collections`: `TransientSet` mutable batch builder and `PersistentSet.transient()` context manager, matching `TransientMap`/`TransientVector`, with full `persistent_set.pyi` stubs.
+- `asyncio-actors`: `Supervisor` sliding-window restart intensity limit (`max_restarts=5`, `restart_window_seconds=60.0`), reusing `RestartPolicy` to stop infinite crash loops.
+- `hulista`: expand top-level re-exports to include `PersistentSet`, `TransientSet`, `TransientVector`, `diff`, `freeze`, `thaw`, `try_pipe`, `traced_pipe`, `resilient_pipe`, `traverse`, `traverse_all`, `async_traverse`, `async_traverse_all`, `DispatchActor`, `Supervisor`, `ChildSpec`, `CircuitBreaker`, `assert_exhaustive`, `verify_dispatch_exhaustive`, `collect_results`, `outcome_to_result`, `result_to_outcome`, and `outcomes_to_results`.
+- Docs: add Material for MkDocs to Zensical migration plan ahead of the May 5, 2027 EOL (`docs/zensical-migration.md`).
+
+### Changed
+
+- `asyncio-actors`: replace the 1 Hz idle `asyncio.wait_for(..., timeout=1.0)` poll in `Actor._run()` with event-driven inbox wakeups on message arrival or `stop()`.
+- Tooling & metadata: bump `mypy` dev floor to `>=2.5.0`, add Python 3.14 classifiers across package manifests, update `docs/requirements.txt` to `mkdocs>=1.6.1,<2`, `mkdocs-material>=9.8.3,<10`, and `pymdown-extensions>=14.0.1,<15`, and update CI Actions via merged Dependabot PRs (#56, #59, #60, #63).
+
+### Fixed
+
+- `asyncio-actors`: `ActorRef.ask_result()` now forwards `sender` and `correlation_id` to `ask()`, and `actor.pyi` widens `sender` to `ActorRef[Any] | None`.
+- `asyncio-actors`: `Inbox.drain_into()` now enforces target closed state, capacity, overflow policy, `_not_full` signals, and `_notify_waiters()` inside a `finally` block.
+- `fp-combinators`: `async_sequence()` now closes remaining unawaited coroutines on short-circuit `Err` for sequence inputs without consuming lazy generators (eliminates pytest `RuntimeWarning`s).
+- `persistent-collections`: ignore unused loop variable in `PersistentMap.__iter__` and fix `PersistentMap.values()` typing compatibility.
+- `live-dispatch`: replace bare `except:` with `except Exception:` in the `versioned()` docstring example.
+- `scripts`: `write_security_requirements.py` now deduplicates duplicate simple `pydantic>=X` floors to the highest floor.
+- Tests: strengthen `test_supervisor_child_clean_exit` with stop/no-restart assertions and replace fixed sleeps in `test_bridge.py` with `threading.Event`.
+
 ## 0.1.2 - 2026-04-25
 
 ### Fixed
