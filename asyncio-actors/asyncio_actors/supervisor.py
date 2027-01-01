@@ -90,6 +90,12 @@ class Supervisor(Actor):
         for spec in self.children_specs:
             await self._start_child(spec)
 
+    def on_child_restart(self, spec: ChildSpec, attempt: int) -> None:
+        """Optional hook called whenever a child is scheduled to restart."""
+
+    def on_child_exhausted(self, spec: ChildSpec) -> None:
+        """Optional hook called when a child exceeds max_restarts."""
+
     async def _start_child(
         self,
         spec: ChildSpec,
@@ -145,9 +151,11 @@ class Supervisor(Actor):
                             policy.max_restarts,
                             policy.restart_window_seconds,
                         )
+                        self.on_child_exhausted(spec)
                         return
                     logger.info("Restarting permanent child %s after clean exit",
                                 spec.actor_cls.__name__)
+                    self.on_child_restart(spec, len(policy._restart_times))
                     await self._handle_child_exit(spec, actor, normal=True)
                 return
             except Exception as e:
@@ -172,7 +180,10 @@ class Supervisor(Actor):
                         policy.max_restarts,
                         policy.restart_window_seconds,
                     )
+                    self.on_child_exhausted(spec)
                     return
+
+                self.on_child_restart(spec, self._consecutive_failures[key])
 
                 # Exponential backoff before restart
                 delay = min(

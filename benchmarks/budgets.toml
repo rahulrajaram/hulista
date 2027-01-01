@@ -13,6 +13,9 @@ max_mean_s = 0.010
 [benchmarks.persistent_vector_iteration]
 max_mean_s = 0.010
 
+[benchmarks.persistent_set_transient_batch]
+max_mean_s = 0.010
+
 [benchmarks.live_dispatch_cached_call]
 max_mean_s = 0.002
 

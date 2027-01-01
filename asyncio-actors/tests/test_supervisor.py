@@ -240,6 +240,44 @@ class TestOneForOne:
         except asyncio.CancelledError:
             pass
 
+    @pytest.mark.asyncio
+    async def test_lifecycle_hooks_called_on_restart_and_exhaustion(self, monkeypatch):
+        AlwaysCrashWorker.crash_count = 0
+        restarts: list[int] = []
+        exhausted: list[str] = []
+        real_sleep = asyncio.sleep
+
+        async def fast_sleep(_delay: float):
+            await real_sleep(0)
+
+        monkeypatch.setattr(supervisor_module, "_sleep", fast_sleep)
+
+        class App(Supervisor):
+            strategy = SupervisorStrategy.ONE_FOR_ONE
+            max_restarts = 2
+            restart_window_seconds = 60.0
+            children_specs = [ChildSpec(AlwaysCrashWorker)]
+
+            def on_child_restart(self, spec: ChildSpec, attempt: int) -> None:
+                restarts.append(attempt)
+
+            def on_child_exhausted(self, spec: ChildSpec) -> None:
+                exhausted.append(spec.actor_cls.__name__)
+
+        sup = App()
+        task = asyncio.create_task(sup._run())
+        await asyncio.sleep(0.1)
+
+        assert restarts == [1, 2]
+        assert exhausted == ["AlwaysCrashWorker"]
+
+        await sup.stop()
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
 
 # --- Temporary restart type ---
 
