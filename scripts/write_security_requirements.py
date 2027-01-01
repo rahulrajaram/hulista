@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -57,6 +58,40 @@ def _iter_declared_requirements() -> list[str]:
     return requirements
 
 
+_SIMPLE_GTE = re.compile(r"^([A-Za-z0-9_.-]+)>=([0-9]+(?:\.[0-9]+)*)$")
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def _dedupe_simple_floors(requirements: set[str]) -> list[str]:
+    """Keep the highest floor when a package appears only as simple ``name>=X``."""
+    best_floor: dict[str, tuple[tuple[int, ...], str]] = {}
+    complex_reqs: list[str] = []
+    complex_names: set[str] = set()
+
+    for req in requirements:
+        match = _SIMPLE_GTE.match(req)
+        if match is None:
+            complex_reqs.append(req)
+            complex_names.add(_requirement_name(req))
+            continue
+        name = _normalize_name(match.group(1))
+        ver = _version_tuple(match.group(2))
+        existing = best_floor.get(name)
+        if existing is None or ver > existing[0]:
+            best_floor[name] = (ver, req)
+
+    deduped = list(complex_reqs)
+    for name, (_, req) in best_floor.items():
+        if name in complex_names:
+            deduped.extend(r for r in requirements if _requirement_name(r) == name and _SIMPLE_GTE.match(r))
+        else:
+            deduped.append(req)
+    return sorted(set(deduped))
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: write_security_requirements.py OUTPUT_PATH", file=sys.stderr)
@@ -64,13 +99,12 @@ def main() -> int:
 
     output_path = Path(sys.argv[1])
     internal_projects = _collect_internal_projects()
-    requirements = sorted(
-        {
-            requirement
-            for requirement in _iter_declared_requirements()
-            if _requirement_name(requirement) not in internal_projects
-        }
-    )
+    raw_requirements = {
+        requirement
+        for requirement in _iter_declared_requirements()
+        if _requirement_name(requirement) not in internal_projects
+    }
+    requirements = _dedupe_simple_floors(raw_requirements)
     output_path.write_text("".join(f"{requirement}\n" for requirement in requirements))
     return 0
 

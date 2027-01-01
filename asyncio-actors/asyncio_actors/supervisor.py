@@ -7,13 +7,15 @@ Implements OTP-style supervision strategies:
 """
 from __future__ import annotations
 
-import logging
 import asyncio
+import logging
+import time
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
 from asyncio_actors.actor import Actor, ActorRef
+from asyncio_actors.supervision import RestartPolicy
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +66,8 @@ class Supervisor(Actor):
 
     strategy: SupervisorStrategy = SupervisorStrategy.ONE_FOR_ONE
     children_specs: list[ChildSpec] = []
+    max_restarts: int = 5
+    restart_window_seconds: float = 60.0
 
     def __init__(self) -> None:
         super().__init__()
@@ -72,6 +76,13 @@ class Supervisor(Actor):
         self._children: list[tuple[ChildSpec, Actor, asyncio.Task]] = []
         self._consecutive_failures: dict[int, int] = {
             id(spec): 0 for spec in self.children_specs
+        }
+        self._restart_policies: dict[int, RestartPolicy] = {
+            id(spec): RestartPolicy(
+                max_restarts=self.max_restarts,
+                restart_window_seconds=self.restart_window_seconds,
+            )
+            for spec in self.children_specs
         }
 
     async def on_start(self) -> None:
@@ -120,16 +131,47 @@ class Supervisor(Actor):
                 self._consecutive_failures[key] = 0
                 # Clean exit
                 if spec.restart == RestartType.PERMANENT:
+                    policy = self._restart_policies.setdefault(
+                        key,
+                        RestartPolicy(
+                            max_restarts=self.max_restarts,
+                            restart_window_seconds=self.restart_window_seconds,
+                        ),
+                    )
+                    if not policy.should_restart(time.monotonic()):
+                        logger.error(
+                            "Child %s exceeded restart limit (%d in %.1fs); stopping restarts",
+                            spec.actor_cls.__name__,
+                            policy.max_restarts,
+                            policy.restart_window_seconds,
+                        )
+                        return
                     logger.info("Restarting permanent child %s after clean exit",
                                 spec.actor_cls.__name__)
                     await self._handle_child_exit(spec, actor, normal=True)
                 return
             except Exception as e:
-                self._consecutive_failures[key] += 1
+                self._consecutive_failures[key] = self._consecutive_failures.get(key, 0) + 1
                 logger.error("Child %s crashed: %s", spec.actor_cls.__name__, e)
                 if spec.restart == RestartType.TEMPORARY:
                     logger.info("Not restarting temporary child %s",
                                 spec.actor_cls.__name__)
+                    return
+
+                policy = self._restart_policies.setdefault(
+                    key,
+                    RestartPolicy(
+                        max_restarts=self.max_restarts,
+                        restart_window_seconds=self.restart_window_seconds,
+                    ),
+                )
+                if not policy.should_restart(time.monotonic()):
+                    logger.error(
+                        "Child %s exceeded restart limit (%d in %.1fs); stopping restarts",
+                        spec.actor_cls.__name__,
+                        policy.max_restarts,
+                        policy.restart_window_seconds,
+                    )
                     return
 
                 # Exponential backoff before restart

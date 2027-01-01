@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import collections.abc
-from typing import Iterator
+from typing import Any, Iterator
 
 BITS = 5
 BRANCH_FACTOR = 1 << BITS  # 32
@@ -18,6 +18,12 @@ class PersistentVector(collections.abc.Sequence):
     - Append, set, and get are all O(log32 n)
     """
     __slots__ = ('_count', '_shift', '_root', '_tail', '_hash')
+
+    _count: int
+    _shift: int
+    _root: Any
+    _tail: tuple[Any, ...]
+    _hash: int | None
 
     def __init__(self, iterable=None):
         object.__setattr__(self, '_count', 0)

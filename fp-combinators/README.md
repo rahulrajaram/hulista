@@ -64,6 +64,12 @@ assert result == Ok(20)
 result = try_pipe("42", int, lambda x: x * 2)
 assert result == Ok(84)
 
+# Side-effect inspection without breaking the pipeline
+seen = []
+result = Ok(10).tap(seen.append).map(lambda x: x * 2).tap_err(lambda e: seen.append(e))
+assert result == Ok(20)
+assert seen == [10]
+
 result = try_pipe("not_a_number", int, lambda x: x * 2)
 assert result.is_err()
 ```

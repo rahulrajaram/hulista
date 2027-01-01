@@ -19,6 +19,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]
 
@@ -30,7 +31,7 @@ Repository = "https://github.com/rahulrajaram/hulista"
 Changelog = "https://github.com/rahulrajaram/hulista/blob/master/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "pytest-cov>=7.1.0", "pytest-benchmark>=5.3.1", "mypy>=2.4.1", "build>=1.6.1"]
+dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "pytest-cov>=7.1.0", "pytest-benchmark>=5.3.1", "mypy>=2.5.0", "build>=1.6.1"]
 
 [tool.setuptools.packages.find]
 where = ["."]

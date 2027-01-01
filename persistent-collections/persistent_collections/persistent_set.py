@@ -179,3 +179,87 @@ class PersistentSet(collections.abc.Set):
     def __repr__(self) -> str:
         items = ', '.join(repr(e) for e in self)
         return f'PersistentSet({{{items}}})'
+
+    def transient(self) -> TransientSet:
+        """Return a mutable TransientSet sharing structure for batch updates."""
+        return TransientSet(self)
+
+
+class TransientSet:
+    """Mutable builder for PersistentSet — batch construction without copies.
+
+    Use as a context manager or call .persistent() to freeze back to an
+    immutable PersistentSet.
+    """
+    __slots__ = ('_root', '_count', '_frozen')
+
+    _root: Any
+    _count: int
+    _frozen: bool
+
+    def __init__(self, source: PersistentSet | None = None) -> None:
+        if source is not None:
+            self._root = source._root
+            self._count = source._count
+        else:
+            self._root = EMPTY_BITMAP_NODE
+            self._count = 0
+        self._frozen = False
+
+    def _check_mutable(self) -> None:
+        if self._frozen:
+            raise RuntimeError("TransientSet has been frozen; call transient() again")
+
+    def add(self, elem: Any) -> None:
+        """Insert *elem* into this transient set."""
+        self._check_mutable()
+        hash_val = _hash_fold(hash(elem))
+        new_root, added = self._root.assoc(0, hash_val, elem, _PRESENT)
+        self._root = new_root
+        if added:
+            self._count += 1
+
+    def discard(self, elem: Any) -> None:
+        """Remove *elem* from this transient set if present."""
+        self._check_mutable()
+        hash_val = _hash_fold(hash(elem))
+        try:
+            new_root = self._root.without(0, hash_val, elem)
+        except KeyError:
+            return
+        self._root = EMPTY_BITMAP_NODE if new_root is None else new_root
+        self._count -= 1
+
+    def remove(self, elem: Any) -> None:
+        """Remove *elem* from this transient set, raising KeyError if absent."""
+        self._check_mutable()
+        hash_val = _hash_fold(hash(elem))
+        new_root = self._root.without(0, hash_val, elem)
+        self._root = EMPTY_BITMAP_NODE if new_root is None else new_root
+        self._count -= 1
+
+    def __contains__(self, elem: object) -> bool:
+        try:
+            hash_val = _hash_fold(hash(elem))
+            self._root.find(0, hash_val, elem)
+            return True
+        except (KeyError, TypeError):
+            return False
+
+    def __len__(self) -> int:
+        return self._count
+
+    def __iter__(self) -> Iterator[Any]:
+        for key, _val in self._root.items():
+            yield key
+
+    def persistent(self) -> PersistentSet:
+        """Freeze this transient and return an immutable PersistentSet."""
+        self._frozen = True
+        return PersistentSet._make(self._root, self._count)
+
+    def __enter__(self) -> TransientSet:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self._frozen = True

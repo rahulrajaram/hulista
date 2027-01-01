@@ -28,6 +28,7 @@ nav:
   - Getting Started: getting-started.md
   - Package Guide: packages.md
   - Releasing: releasing.md
+  - Zensical Migration: zensical-migration.md
 
 plugins:
   - search

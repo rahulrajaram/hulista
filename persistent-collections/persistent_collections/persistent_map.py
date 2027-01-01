@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import collections.abc
+from typing import Any
 from persistent_collections._hamt import EMPTY_BITMAP_NODE, _hash_fold
 
 
@@ -70,15 +71,14 @@ class PersistentMap(collections.abc.Mapping):
         return self._count
 
     def __iter__(self):
-        for k, v in self._root.items():
+        for k, _ in self._root.items():
             yield k
 
     def items(self):
         return self._root.items()
 
-    def values(self):
-        for _, value in self._root.items():
-            yield value
+    def values(self) -> collections.abc.ValuesView[Any]:
+        return collections.abc.ValuesView(self)
 
     def __hash__(self):
         h = self._hash

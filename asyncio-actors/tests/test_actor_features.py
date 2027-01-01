@@ -703,14 +703,22 @@ async def test_inbox_get_from_closed_empty():
 
 @pytest.mark.asyncio
 async def test_supervisor_child_clean_exit():
-    """Cover supervisor.py clean exit path (lines 120-123)."""
+    """Cover supervisor.py clean exit path and assert TRANSIENT child is not restarted."""
     from asyncio_actors.supervisor import (
         Supervisor, ChildSpec, RestartType, SupervisorStrategy,
     )
 
+    starts = 0
+    stopped = asyncio.Event()
+
     class SelfStoppingChild(Actor):
         async def on_start(self):
+            nonlocal starts
+            starts += 1
             await self.stop()
+
+        async def on_stop(self):
+            stopped.set()
 
     class TestSupervisor(Supervisor):
         strategy = SupervisorStrategy.ONE_FOR_ONE
@@ -720,8 +728,10 @@ async def test_supervisor_child_clean_exit():
 
     async with ActorSystem() as system:
         await system.spawn(TestSupervisor)
-        # Give child time to self-stop and supervisor to handle exit
-        await asyncio.sleep(0.3)
+        await asyncio.wait_for(stopped.wait(), timeout=1.0)
+        await asyncio.sleep(0.05)
+
+    assert starts == 1
 
 
 @pytest.mark.asyncio

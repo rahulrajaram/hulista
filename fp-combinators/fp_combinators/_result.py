@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Generic, TypeVar, cast
 
@@ -66,6 +66,29 @@ class Result(Generic[T, E]):
         if isinstance(self, Err):
             return f(self.error)
         return cast(Result[T, U], self)
+
+    def tap(
+        self,
+        on_ok: Callable[[T], Any],
+        on_err: Callable[[E], Any] | None = None,
+    ) -> Result[T, E]:
+        """Run a side-effect callback without transforming the Result.
+
+        Calls ``on_ok(value)`` on ``Ok`` and ``on_err(error)`` on ``Err`` (if
+        provided), discarding callback return values and propagating any
+        exceptions unchanged. Returns ``self``.
+        """
+        if isinstance(self, Ok):
+            on_ok(self.value)
+        elif on_err is not None and isinstance(self, Err):
+            on_err(self.error)
+        return self
+
+    def tap_err(self, on_err: Callable[[E], Any]) -> Result[T, E]:
+        """Run a side-effect callback on Err without transforming the Result."""
+        if isinstance(self, Err):
+            on_err(self.error)
+        return self
 
     async def async_map(self, f: Callable[[T], Awaitable[U]]) -> Result[U, E]:
         """Apply an async function to the Ok value, or pass through Err."""
@@ -255,9 +278,13 @@ async def async_sequence(
         # Ok([body1, body2, ...]) or first Err
     """
     values: list[T] = []
-    for aw in results:
+    for idx, aw in enumerate(results):
         r = await aw
         if isinstance(r, Err):
+            if isinstance(results, Sequence):
+                for remaining in results[idx + 1 :]:
+                    if inspect.iscoroutine(remaining):
+                        remaining.close()
             return cast(Result[list[T], E], r)
         values.append(cast(Ok[T, E], r).value)
     return Ok(values)

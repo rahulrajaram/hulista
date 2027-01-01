@@ -118,7 +118,12 @@ class ActorRef:
         """
         _Result, Ok, Err = _get_result_types()
         try:
-            value = await self.ask(message, timeout=timeout)
+            value = await self.ask(
+                message,
+                timeout=timeout,
+                sender=sender,
+                correlation_id=correlation_id,
+            )
             return Ok(value)
         except asyncio.TimeoutError:
             return Err(
@@ -348,9 +353,7 @@ class Actor:
             await self.on_start()
             while self._running:
                 try:
-                    raw = await asyncio.wait_for(self._inbox.get(), timeout=1.0)
-                except asyncio.TimeoutError:
-                    continue
+                    raw = await self._inbox.get()
                 except RuntimeError:
                     # Inbox closed — exit cleanly.
                     break

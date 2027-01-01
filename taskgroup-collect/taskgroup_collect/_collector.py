@@ -219,8 +219,9 @@ class CollectorTaskGroup:
         task: asyncio.Task[T] = self._loop.create_task(coro, **kwargs)  # type: ignore[union-attr]
 
         # Track awaited-by relationship if available (3.12+).
-        if hasattr(_futures_mod, 'future_add_to_awaited_by'):
-            _futures_mod.future_add_to_awaited_by(task, self._parent_task)
+        add_awaited_by = getattr(_futures_mod, 'future_add_to_awaited_by', None)
+        if add_awaited_by is not None:
+            add_awaited_by(task, self._parent_task)
 
         self._tasks.add(task)
         self._task_order.append(task)
@@ -271,8 +272,9 @@ class CollectorTaskGroup:
     def _on_task_done(self, task: asyncio.Task[Any]) -> None:
         self._tasks.discard(task)
 
-        if hasattr(_futures_mod, 'future_discard_from_awaited_by'):
-            _futures_mod.future_discard_from_awaited_by(task, self._parent_task)
+        discard_awaited_by = getattr(_futures_mod, 'future_discard_from_awaited_by', None)
+        if discard_awaited_by is not None:
+            discard_awaited_by(task, self._parent_task)
 
         if self._on_completed_fut is not None and not self._tasks:
             if not self._on_completed_fut.done():

@@ -38,29 +38,31 @@ def bridge_and_loop():
 def test_call_fire_and_forget(bridge_and_loop):
     bridge, loop = bridge_and_loop
     results = []
+    done = threading.Event()
 
     async def append_value(val):
         results.append(val)
+        done.set()
 
     bridge.call(append_value, 42)
-    # Give the loop time to process
-    import time
-    time.sleep(0.1)
+    assert done.wait(timeout=1.0)
     assert results == [42]
 
 
 def test_call_multiple(bridge_and_loop):
     bridge, loop = bridge_and_loop
     results = []
+    done = threading.Event()
 
     async def append_value(val):
         results.append(val)
+        if len(results) == 5:
+            done.set()
 
     for i in range(5):
         bridge.call(append_value, i)
 
-    import time
-    time.sleep(0.2)
+    assert done.wait(timeout=1.0)
     assert sorted(results) == [0, 1, 2, 3, 4]
 
 

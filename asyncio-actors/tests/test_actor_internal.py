@@ -56,26 +56,27 @@ async def test_system_supervision_stops_after_restart_limit(monkeypatch) -> None
 
 
 @pytest.mark.asyncio
-async def test_actor_run_continues_after_timeout(monkeypatch) -> None:
+async def test_actor_run_wakes_immediately_on_stop_without_polling(monkeypatch) -> None:
     class IdleActor(Actor):
         async def on_message(self, message: object) -> object:
             return message
 
     actor = IdleActor()
-    calls = 0
+    timeouts: list[float | None] = []
+    real_wait_for = actor_module.asyncio.wait_for
 
-    async def fake_wait_for(awaitable, timeout: float):
-        nonlocal calls
-        calls += 1
-        awaitable.close()
-        if calls == 1:
-            raise asyncio.TimeoutError
-        raise RuntimeError("Inbox is closed and empty")
+    async def record_wait_for(awaitable, timeout: float | None):
+        timeouts.append(timeout)
+        return await real_wait_for(awaitable, timeout)
 
-    monkeypatch.setattr(actor_module.asyncio, "wait_for", fake_wait_for)
+    monkeypatch.setattr(actor_module.asyncio, "wait_for", record_wait_for)
 
-    await actor._run()
-    assert calls == 2
+    task = asyncio.create_task(actor._run())
+    await asyncio.sleep(0)
+    await actor.stop()
+    await real_wait_for(task, timeout=1.0)
+    # Only the single event-driven wait (timeout=None) inside Inbox.get().
+    assert timeouts == [None]
 
 
 @pytest.mark.asyncio

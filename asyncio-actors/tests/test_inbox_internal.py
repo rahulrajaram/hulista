@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from asyncio_actors.inbox import Inbox, OverflowPolicy
+from asyncio_actors.inbox import Inbox, InboxFull, OverflowPolicy
 
 
 @pytest.mark.asyncio
@@ -80,6 +80,47 @@ def test_drain_into_moves_stash_before_queue() -> None:
 
     assert source.drain_into(target) == 4
     assert list(target._queue) == [1, 2, 3, 4]
+    assert target.full is True
+    assert not target._not_full.is_set()
+    assert source._not_full.is_set()
+
+
+def test_drain_into_respects_closed_policy_and_waiters() -> None:
+    closed_target: Inbox[int] = Inbox(maxsize=2)
+    closed_target.close()
+    src_closed: Inbox[int] = Inbox(maxsize=2)
+    src_closed._queue.append(1)
+    with pytest.raises(RuntimeError, match="Target inbox is closed"):
+        src_closed.drain_into(closed_target)
+    assert list(src_closed._queue) == [1]
+
+    drop_target: Inbox[int] = Inbox(maxsize=2, policy=OverflowPolicy.DROP_OLDEST)
+    drop_target._queue.extend([1, 2])
+    src_drop: Inbox[int] = Inbox(maxsize=2)
+    src_drop._queue.extend([3, 4])
+    assert src_drop.drain_into(drop_target) == 2
+    assert list(drop_target._queue) == [3, 4]
+
+    raise_target: Inbox[int] = Inbox(maxsize=1, policy=OverflowPolicy.RAISE)
+    raise_target._queue.append(1)
+    src_raise: Inbox[int] = Inbox(maxsize=1)
+    src_raise._queue.append(2)
+    with pytest.raises(InboxFull):
+        src_raise.drain_into(raise_target)
+    assert list(src_raise._queue) == [2]
+
+    loop = asyncio.new_event_loop()
+    try:
+        wait_target: Inbox[int] = Inbox(maxsize=2)
+        fut = loop.create_future()
+        wait_target._waiters.append(fut)
+        src_wait: Inbox[int] = Inbox(maxsize=2)
+        src_wait._queue.append(42)
+        assert src_wait.drain_into(wait_target) == 1
+        assert fut.done() and fut.result() == 42
+        assert wait_target._not_full.is_set()
+    finally:
+        loop.close()
 
 
 @pytest.mark.asyncio

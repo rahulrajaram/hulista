@@ -243,3 +243,26 @@ def test_get_result_types_import_error(monkeypatch):
                 del sys.modules[key]
         for key, val in original.items():
             sys.modules[key] = val
+
+
+@pytest.mark.asyncio
+async def test_ask_result_forwards_sender_and_correlation_id():
+    seen: list[tuple[object, object]] = []
+
+    class EnvelopeActor(Actor):
+        async def on_message(self, message):
+            assert self.envelope is not None
+            seen.append((self.envelope.sender, self.envelope.correlation_id))
+            return message
+
+    async with ActorSystem() as system:
+        caller = await system.spawn(EchoActor)
+        target = await system.spawn(EnvelopeActor)
+        result = await target.ask_result(
+            "ping",
+            sender=caller,
+            correlation_id="corr-123",
+        )
+
+    assert result == Ok("ping")
+    assert seen == [(caller, "corr-123")]
