@@ -51,7 +51,7 @@ jobs:
         run: |
           uv venv /tmp/hulista-smoke --python 3.11
           uv pip install --python /tmp/hulista-smoke/bin/python hulista/dist/hulista-*.whl
-          /tmp/hulista-smoke/bin/python -c "from hulista import Result, Ok, Err, PersistentMap, PersistentVector, sealed, Dispatcher, CollectorTaskGroup, updatable, with_update, Actor; import hulista; print('hulista', hulista.__version__)"
+          /tmp/hulista-smoke/bin/python -c "from hulista import Result, Ok, Err, PersistentMap, PersistentSet, PersistentVector, TransientSet, TransientVector, diff, freeze, thaw, try_pipe, traced_pipe, resilient_pipe, traverse, traverse_all, async_traverse, async_traverse_all, sealed, assert_exhaustive, verify_dispatch_exhaustive, Dispatcher, CollectorTaskGroup, collect_results, outcome_to_result, result_to_outcome, outcomes_to_results, updatable, with_update, Actor, DispatchActor, Supervisor, ChildSpec, CircuitBreaker; import hulista; print('hulista', hulista.__version__)"
 
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@v1.14.3
