@@ -11,7 +11,9 @@ Key types:
 
 - `PersistentMap`
 - `PersistentVector`
+- `PersistentSet`
 - `TransientMap`
+- `TransientVector`
 - `diff()`
 - `freeze()` / `thaw()`
 
@@ -38,8 +40,9 @@ Key APIs:
 Key types:
 
 - `Actor`
-- `ActorRef`
+- `ActorRef` (including `ask_result()`)
 - `ActorSystem`
+- `DispatchActor`
 - `Supervisor`
 - `ChildSpec`
 - `CircuitBreaker`
@@ -70,7 +73,7 @@ Key APIs:
 - `pipe()`
 - `compose()`
 - `async_pipe()`
-- `Result`, `Ok`, `Err`
+- `Result`, `Ok`, `Err` (including `tap()` and `tap_err()`)
 - `try_pipe()`
 - `traverse_all()`
 - `async_traverse_all()`
