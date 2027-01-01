@@ -353,9 +353,7 @@ class Actor:
             await self.on_start()
             while self._running:
                 try:
-                    raw = await asyncio.wait_for(self._inbox.get(), timeout=1.0)
-                except asyncio.TimeoutError:
-                    continue
+                    raw = await self._inbox.get()
                 except RuntimeError:
                     # Inbox closed — exit cleanly.
                     break
