@@ -193,6 +193,7 @@ def test_unregister_unknown_does_not_raise():
 
     # Unregistering something never registered should be a no-op
     d.unregister(orphan)
+    assert d.handlers() == []
 
 
 # ---------------------------------------------------------------------------
