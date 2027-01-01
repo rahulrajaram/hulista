@@ -73,6 +73,32 @@ class TestAsyncSequence:
         assert result == Err("boom")
 
     @pytest.mark.asyncio
+    async def test_short_circuit_closes_unawaited_coroutines_without_warning(self):
+        import warnings
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", RuntimeWarning)
+            coro = ok_after(30)
+            result = await async_sequence([ok_after(10), err_after("boom"), coro])
+            assert result == Err("boom")
+            assert coro.cr_frame is None  # closed cleanly
+        runtime_warnings = [w for w in caught if issubclass(w.category, RuntimeWarning)]
+        assert runtime_warnings == []
+
+    @pytest.mark.asyncio
+    async def test_short_circuit_does_not_consume_lazy_generator(self):
+        created: list[int] = []
+
+        def gen():
+            for i in range(1, 4):
+                created.append(i)
+                yield err_after(f"fail:{i}") if i == 2 else ok_after(i)
+
+        result = await async_sequence(gen())
+        assert result == Err("fail:2")
+        assert created == [1, 2]
+
+    @pytest.mark.asyncio
     async def test_preserves_order(self):
         awaitables = [ok_after(100), ok_after(1), ok_after(50)]
         result = await async_sequence(awaitables)

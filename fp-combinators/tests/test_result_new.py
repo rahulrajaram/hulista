@@ -381,3 +381,74 @@ class TestPublicAPIExports:
 
         r = await Result.from_awaitable(noop())
         assert r == Ok(0)
+
+
+# ---------------------------------------------------------------------------
+# Result.tap / Result.tap_err (Issue #51)
+# ---------------------------------------------------------------------------
+
+class TestResultTap:
+    def test_tap_ok_calls_on_ok_only_and_returns_self(self):
+        seen_ok: list[int] = []
+        seen_err: list[str] = []
+        original: Result[int, str] = Ok(1)
+        out = original.tap(seen_ok.append, seen_err.append)
+        assert seen_ok == [1]
+        assert seen_err == []
+        assert out is original
+        assert out == Ok(1)
+
+    def test_tap_err_calls_on_err_only_and_returns_self(self):
+        seen_ok: list[int] = []
+        seen_err: list[str] = []
+        original: Result[int, str] = Err("e")
+        out = original.tap(seen_ok.append, seen_err.append)
+        assert seen_ok == []
+        assert seen_err == ["e"]
+        assert out is original
+        assert out == Err("e")
+
+    def test_tap_err_without_on_err_is_noop(self):
+        seen_ok: list[int] = []
+        original: Result[int, str] = Err("e")
+        out = original.tap(seen_ok.append)
+        assert seen_ok == []
+        assert out is original
+        assert out == Err("e")
+
+    def test_tap_propagates_callback_exception(self):
+        def boom(_value: int) -> None:
+            raise RuntimeError("tap boom")
+
+        with pytest.raises(RuntimeError, match="tap boom"):
+            Ok(1).tap(boom)
+
+        def boom_err(_err: str) -> None:
+            raise ValueError("err boom")
+
+        with pytest.raises(ValueError, match="err boom"):
+            Err("e").tap(lambda _: None, boom_err)
+
+    def test_tap_chainable_and_discards_return_value(self):
+        events: list[str] = []
+        result = (
+            Ok(1)
+            .tap(lambda x: events.append(f"before:{x}") or 999)
+            .map(lambda x: x + 10)
+            .tap(lambda x: events.append(f"after:{x}"))
+        )
+        assert result == Ok(11)
+        assert events == ["before:1", "after:11"]
+
+    def test_tap_err_calls_on_err_and_noop_on_ok(self):
+        seen: list[str] = []
+        ok: Result[int, str] = Ok(5)
+        err: Result[int, str] = Err("bad")
+        assert ok.tap_err(seen.append) is ok
+        assert seen == []
+        assert err.tap_err(seen.append) is err
+        assert seen == ["bad"]
+
+    def test_tap_identity_law_for_pure_callback(self):
+        for r in (Ok(42), Err("nope")):
+            assert r.tap(lambda _: None) == r
