@@ -70,7 +70,7 @@ class PersistentMap(collections.abc.Mapping):
         return self._count
 
     def __iter__(self):
-        for k, v in self._root.items():
+        for k, _ in self._root.items():
             yield k
 
     def items(self):

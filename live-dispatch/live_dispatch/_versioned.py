@@ -50,7 +50,7 @@ def versioned(dispatcher: _SupportsVersionedDispatch) -> VersionedContext:
             dispatch.register(experimental_handler)
             try:
                 result = dispatch(task)
-            except:
+            except Exception:
                 v.rollback()  # Restores previous handler set
     """
     return VersionedContext(dispatcher)

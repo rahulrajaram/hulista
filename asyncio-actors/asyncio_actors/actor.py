@@ -118,7 +118,12 @@ class ActorRef:
         """
         _Result, Ok, Err = _get_result_types()
         try:
-            value = await self.ask(message, timeout=timeout)
+            value = await self.ask(
+                message,
+                timeout=timeout,
+                sender=sender,
+                correlation_id=correlation_id,
+            )
             return Ok(value)
         except asyncio.TimeoutError:
             return Err(

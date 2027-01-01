@@ -52,8 +52,8 @@ class ActorRef(Generic[M]):
         message: M,
         timeout: float = 5.0,
         *,
-        sender: ActorRef[M] | None = None,
-        correlation_id: str | None = None,
+        sender: ActorRef[Any] | None = ...,
+        correlation_id: str | None = ...,
     ) -> Any: ...
 
     @property

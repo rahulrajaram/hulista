@@ -172,17 +172,34 @@ class Inbox(Generic[T]):
     def drain_into(self, other: Inbox[T]) -> int:
         """Drain remaining messages into another inbox (synchronous, no await).
 
+        Respects *other*'s closed state, capacity, overflow policy, and waiters.
         Returns the number of messages transferred.
+
+        Raises:
+            RuntimeError: If *other* is closed.
+            InboxFull: If *other* is full and its policy is not DROP_OLDEST.
         """
+        if other._closed:
+            raise RuntimeError("Target inbox is closed")
+
         count = 0
-        while self._stash:
-            msg = self._stash.popleft()
-            other._queue.append(msg)
-            count += 1
-        while self._queue:
-            msg = self._queue.popleft()
-            other._queue.append(msg)
-            count += 1
+        try:
+            while self._stash or self._queue:
+                if other.full:
+                    if other._policy == OverflowPolicy.DROP_OLDEST:
+                        other._drop_oldest()
+                    else:
+                        raise InboxFull(f"Inbox full ({other._maxsize} messages)")
+                msg = self._stash.popleft() if self._stash else self._queue.popleft()
+                other._queue.append(msg)
+                count += 1
+        finally:
+            if not self.full:
+                self._not_full.set()
+            if count:
+                other._notify_waiters()
+                if other.full:
+                    other._not_full.clear()
         return count
 
     def _take_matching(self, store: deque[T], match: type) -> object:
