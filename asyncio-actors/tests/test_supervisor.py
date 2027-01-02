@@ -389,7 +389,7 @@ class TestOneForOne:
         await sup._restart_all()
         assert started == [spec_perm]
         assert not any(a is a_temp for _, a, _ in sup._children)
-        assert a_temp not in sup._restarting_actors
+        assert a_temp in sup._restarting_actors  # held until watcher exits or GC
 
     @pytest.mark.asyncio
     async def test_stopping_guards_and_restart_rest_skips_temporary(self, monkeypatch):
