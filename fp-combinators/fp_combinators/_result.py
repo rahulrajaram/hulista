@@ -278,6 +278,16 @@ def traverse_all(
     return Ok(values)
 
 
+def _close_remaining_coroutines(
+    results: Iterable[Awaitable[Any]],
+    after_idx: int,
+) -> None:
+    if isinstance(results, Sequence):
+        for remaining in results[after_idx + 1 :]:
+            if inspect.iscoroutine(remaining):
+                remaining.close()
+
+
 async def async_sequence(
     results: Iterable[Awaitable[Result[T, E]]],
 ) -> Result[list[T], E]:
@@ -303,16 +313,10 @@ async def async_sequence(
         try:
             r = await aw
         except BaseException:
-            if isinstance(results, Sequence):
-                for remaining in results[idx + 1 :]:
-                    if inspect.iscoroutine(remaining):
-                        remaining.close()
+            _close_remaining_coroutines(results, idx)
             raise
         if isinstance(r, Err):
-            if isinstance(results, Sequence):
-                for remaining in results[idx + 1 :]:
-                    if inspect.iscoroutine(remaining):
-                        remaining.close()
+            _close_remaining_coroutines(results, idx)
             return cast(Result[list[T], E], r)
         values.append(cast(Ok[T, E], r).value)
     return Ok(values)

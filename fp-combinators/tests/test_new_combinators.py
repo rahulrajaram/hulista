@@ -19,12 +19,24 @@ from fp_combinators import (
 
 
 def test_when_applies_stage_when_predicate_matches():
-    stage = when(lambda x: x > 0, lambda x: x * 2)
+    def is_pos(x: int) -> bool:
+        return x > 0
+
+    def double(x: int) -> int:
+        return x * 2
+
+    stage = when(is_pos, double)
     assert stage(3) == 6
 
 
 def test_when_returns_original_value_when_predicate_fails():
-    stage = when(lambda x: x > 0, lambda x: x * 2)
+    def is_pos(x: int) -> bool:
+        return x > 0
+
+    def double(x: int) -> int:
+        return x * 2
+
+    stage = when(is_pos, double)
     value = -4
     assert stage(value) == value
 
@@ -45,7 +57,8 @@ def test_resilient_pipe_on_error_receives_stage_exception_and_value():
     def fail(value: int) -> int:
         raise RuntimeError("nope")
 
-    def on_error(stage, exc: Exception, value: int) -> int:
+    def on_error(stage, exc: Exception, value: object) -> int:
+        assert isinstance(value, int)
         calls.append((stage.__name__, str(exc), value))
         return value + 5
 
@@ -79,7 +92,8 @@ async def test_async_resilient_pipe_supports_mixed_sync_async_stages_and_callbac
     async def async_fail(value: int) -> int:
         raise ValueError("async boom")
 
-    async def on_error(stage, exc: Exception, value: int) -> int:
+    async def on_error(stage, exc: Exception, value: object) -> int:
+        assert isinstance(value, int)
         await asyncio.sleep(0)
         return value + 4
 

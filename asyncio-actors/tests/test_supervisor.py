@@ -20,8 +20,8 @@ class StableWorker(Actor):
     async def on_start(self):
         self.__class__.started = True
 
-    async def on_message(self, msg):
-        return f"echo: {msg}"
+    async def on_message(self, message):
+        return f"echo: {message}"
 
 
 class CrashOnceWorker(Actor):
@@ -33,8 +33,8 @@ class CrashOnceWorker(Actor):
         if CrashOnceWorker.crash_count == 1:
             raise RuntimeError("first crash")
 
-    async def on_message(self, msg):
-        return msg
+    async def on_message(self, message):
+        return message
 
 
 class AlwaysCrashWorker(Actor):
@@ -45,8 +45,8 @@ class AlwaysCrashWorker(Actor):
         AlwaysCrashWorker.crash_count += 1
         raise RuntimeError("always crash")
 
-    async def on_message(self, msg):
-        return msg
+    async def on_message(self, message):
+        return message
 
 
 class CrashOnMessageOnceWorker(Actor):
@@ -58,12 +58,12 @@ class CrashOnMessageOnceWorker(Actor):
     async def on_start(self):
         type(self).start_count += 1
 
-    async def on_message(self, msg):
-        if msg == "crash" and not type(self).crashed:
+    async def on_message(self, message):
+        if message == "crash" and not type(self).crashed:
             type(self).crashed = True
             raise RuntimeError("boom")
-        type(self).processed.append(msg)
-        return msg
+        type(self).processed.append(message)
+        return message
 
     async def on_error(self, error):
         return SupervisionStrategy.ESCALATE
@@ -78,8 +78,8 @@ class CrashOnStartThreeTimesWorker(Actor):
         if type(self).start_count <= 3:
             raise RuntimeError("boom")
 
-    async def on_message(self, msg):
-        return msg
+    async def on_message(self, message):
+        return message
 
     async def on_error(self, error):
         return SupervisionStrategy.ESCALATE
@@ -287,8 +287,8 @@ class TestOneForOne:
                 nonlocal starts
                 starts += 1
 
-            async def on_message(self, msg):
-                return msg
+            async def on_message(self, message):
+                return message
 
         class App(Supervisor):
             strategy = SupervisorStrategy.ONE_FOR_ONE
@@ -343,8 +343,8 @@ class TestOneForOne:
                 starts += 1
                 await self.stop()
 
-            async def on_message(self, msg):
-                return msg
+            async def on_message(self, message):
+                return message
 
         class App(Supervisor):
             strategy = SupervisorStrategy.ONE_FOR_ONE
@@ -639,6 +639,34 @@ class TestOnStop:
         # Yield to let cancellation propagate
         await asyncio.sleep(0.05)
         assert child_task.cancelled() or child_task.done()
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+    @pytest.mark.asyncio
+    async def test_transient_child_clean_exit_does_not_restart(self):
+        starts = 0
+
+        class OneShotWorker(Actor):
+            async def on_start(self):
+                nonlocal starts
+                starts += 1
+                await self.stop()
+
+            async def on_message(self, message):
+                return message
+
+        class App(Supervisor):
+            strategy = SupervisorStrategy.ONE_FOR_ONE
+            children_specs = [ChildSpec(OneShotWorker, restart=RestartType.TRANSIENT)]
+
+        sup = App()
+        task = asyncio.create_task(sup._run())
+        await asyncio.sleep(0.08)
+        assert starts == 1
+        await sup.stop()
         task.cancel()
         try:
             await task

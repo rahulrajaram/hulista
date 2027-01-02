@@ -1,7 +1,9 @@
 """Tests for Actor, ActorRef, and ActorSystem."""
+# pyright: reportAttributeAccessIssue=false
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 import pytest
 
 from asyncio_actors.actor import Actor
@@ -268,7 +270,7 @@ async def test_high_throughput_many_messages():
 
 @pytest.mark.asyncio
 async def test_graceful_shutdown_calls_on_stop():
-    actors: list[AccumulatorActor] = []
+    actors: list[Any] = []
 
     class TrackingActor(Actor):
         def __init__(self):

@@ -103,20 +103,12 @@ class Dispatcher:
             type_spec: _TypeSpec = {}
             if sig is None:
                 # Can't introspect — register with empty type_spec
-                pred = getattr(fn, '__dispatch_predicate__', None)
-                if pred is not None:
-                    self._has_predicates = True
-                handler = _Handler(
+                return self._register_handler(
                     fn,
                     signature=None,
                     type_spec=type_spec,
                     priority=priority,
-                    predicate=pred,
                 )
-                self._handlers.append(handler)
-                self._handlers.sort(key=lambda h: -h.priority)
-                self._cache.clear()
-                return fn
 
             try:
                 hints = get_type_hints(fn)
@@ -166,24 +158,39 @@ class Dispatcher:
                     param_name=param.name,
                 )
 
-            pred = getattr(fn, '__dispatch_predicate__', None)
-            if pred is not None:
-                self._has_predicates = True
-            handler = _Handler(
+            return self._register_handler(
                 fn,
                 signature=sig,
                 type_spec=type_spec,
                 priority=priority,
-                predicate=pred,
             )
-            self._handlers.append(handler)
-            self._handlers.sort(key=lambda h: -h.priority)
-            self._cache.clear()
-            return fn
 
         if func is not None:
             return decorator(func)
         return decorator
+
+    def _register_handler(
+        self,
+        fn: _HandlerFunc,
+        *,
+        signature: inspect.Signature | None,
+        type_spec: _TypeSpec,
+        priority: int,
+    ) -> _HandlerFunc:
+        pred = getattr(fn, '__dispatch_predicate__', None)
+        if pred is not None:
+            self._has_predicates = True
+        handler = _Handler(
+            fn,
+            signature=signature,
+            type_spec=type_spec,
+            priority=priority,
+            predicate=pred,
+        )
+        self._handlers.append(handler)
+        self._handlers.sort(key=lambda h: -h.priority)
+        self._cache.clear()
+        return fn
 
     def fallback(self, func: _HandlerFunc) -> _HandlerFunc:
         """Register a fallback handler for when no type match is found."""
@@ -292,19 +299,21 @@ class Dispatcher:
     # Dispatch entry points
     # ------------------------------------------------------------------
 
+    def _resolve_primary(self, args: _Args, kwargs: _Kwargs) -> _HandlerFunc:
+        """Resolve the primary handler or fallback, raising TypeError if none match."""
+        handler = self._find_handler(args, kwargs)
+        if handler is not None:
+            return handler.func
+        if self._fallback is not None:
+            return self._fallback
+        raise TypeError(
+            f"No handler in dispatcher '{self._name}' matches "
+            f"arguments: {_format_args(args, kwargs)}"
+        )
+
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         """Dispatch to the best matching handler."""
-        handler = self._find_handler(args, kwargs)
-        primary_func: _HandlerFunc | None = None
-        if handler is not None:
-            primary_func = handler.func
-        elif self._fallback is not None:
-            primary_func = self._fallback
-        else:
-            raise TypeError(
-                f"No handler in dispatcher '{self._name}' matches "
-                f"arguments: {_format_args(args, kwargs)}"
-            )
+        primary_func = self._resolve_primary(args, kwargs)
 
         if not self._has_advisors_for(args):
             return primary_func(*args, **kwargs)
@@ -332,17 +341,7 @@ class Dispatcher:
         If no advisors are registered for the matched types the trace
         will contain only the primary entry.
         """
-        handler = self._find_handler(args, kwargs)
-        primary_func: _HandlerFunc | None = None
-        if handler is not None:
-            primary_func = handler.func
-        elif self._fallback is not None:
-            primary_func = self._fallback
-        else:
-            raise TypeError(
-                f"No handler in dispatcher '{self._name}' matches "
-                f"arguments: {_format_args(args, kwargs)}"
-            )
+        primary_func = self._resolve_primary(args, kwargs)
 
         trace: list[CombinationTraceEntry] = []
         before, after, around = self._advisors_for(args)
@@ -475,17 +474,7 @@ class Dispatcher:
 
     async def call_async(self, *args: Any, **kwargs: Any) -> Any:
         """Async dispatch — calls the handler and awaits if it returns a coroutine."""
-        handler = self._find_handler(args, kwargs)
-        primary_func: _HandlerFunc | None = None
-        if handler is not None:
-            primary_func = handler.func
-        elif self._fallback is not None:
-            primary_func = self._fallback
-        else:
-            raise TypeError(
-                f"No handler in dispatcher '{self._name}' matches "
-                f"arguments: {_format_args(args, kwargs)}"
-            )
+        primary_func = self._resolve_primary(args, kwargs)
 
         if not self._has_advisors_for(args):
             result = primary_func(*args, **kwargs)
@@ -511,17 +500,7 @@ class Dispatcher:
 
         Like :meth:`call_traced` but for async handlers and advisors.
         """
-        handler = self._find_handler(args, kwargs)
-        primary_func: _HandlerFunc | None = None
-        if handler is not None:
-            primary_func = handler.func
-        elif self._fallback is not None:
-            primary_func = self._fallback
-        else:
-            raise TypeError(
-                f"No handler in dispatcher '{self._name}' matches "
-                f"arguments: {_format_args(args, kwargs)}"
-            )
+        primary_func = self._resolve_primary(args, kwargs)
 
         trace: list[CombinationTraceEntry] = []
         before, after, around = self._advisors_for(args)

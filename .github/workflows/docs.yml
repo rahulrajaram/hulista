@@ -5,7 +5,7 @@ on:
     branches: [master, main]
     paths:
       - "docs/**"
-      - "mkdocs.yml"
+      - "zensical.toml"
       - ".github/workflows/docs.yml"
       - "README.md"
       - "RELEASING.md"
@@ -41,7 +41,7 @@ jobs:
           enablement: true
 
       - name: Build docs site
-        run: python -m zensical build -f mkdocs.yml -c -s
+        run: python -m zensical build -f zensical.toml -c -s
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5.0.1

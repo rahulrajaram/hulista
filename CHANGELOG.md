@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0 - 2027-01-02
+
+### Added
+
+- `fp-combinators`: `Result.async_tap(on_ok, on_err=None)` and `Result.async_tap_err(on_err)` for async side effects in Result pipelines, with updated `.pyi` stubs.
+- `asyncio-actors`: `CircuitBreaker(on_state_change=...)` callback on state transitions and `Supervisor` lifecycle hooks (`on_child_restart`, `on_child_exhausted`).
+- `benchmarks`: add `TransientSet` benchmark and budget in `benchmarks/budgets.toml`.
+- CI: add Pyright check job covering all 8 production packages and all 9 test directories (`.github/workflows/tests.yml`), and expand wheel smoke test in `.github/workflows/publish.yml`.
+- Tests: add regression tests for dispatch cache invalidation on higher-priority registration, cancelled task `Failure(CancelledError)` outcomes in `CollectorTaskGroup.outcomes()`, and `RestartType.TRANSIENT` clean-exit behavior in `Supervisor`.
+
+### Changed
+
+- Docs: migrate from Material for MkDocs to native Zensical (`zensical>=0.1.8`) with `zensical.toml`, replacing `mkdocs.yml` across `Makefile`, `.github/workflows/docs.yml`, and `docs/zensical-migration.md`.
+- CI: promote Python 3.14 and 3.15 off prerelease/experimental status in `.github/workflows/tests.yml`.
+- Refactoring: reduce complexity and duplication in `persistent_collections/_diff.py`, `asyncio_actors/dispatch_actor.py`, `asyncio_actors/actor.py`, `live_dispatch/_dispatcher.py` (`_register_handler` and `_resolve_primary`), `taskgroup_collect/_collector.py` (`_wait_for_tasks` and `_build_outcomes`), and `fp_combinators/_result.py` (`_close_remaining_coroutines`).
+
+### Fixed
+
+- `asyncio-actors`: track restarting actors with `weakref.WeakSet[Actor]` instead of `set[int]` to prevent CPython `id()` reuse races, retain markers until watcher exit, enforce `RestartPolicy` on `PERMANENT` clean exits, and fix `Inbox` edge cases.
+- `asyncio-actors`: add missing default values for `sender`, `correlation_id`, and `timestamp` on `Envelope` in `actor.pyi`.
+- `persistent-collections`: add missing `__init__` overloads on `TransientMap` in `persistent_map.pyi` (matching `TransientSet` and `TransientVector`).
+- `fp-combinators`: close remaining unawaited coroutines on `BaseException` as well as `Err` in `async_sequence()`.
+- Tests: resolve all Pyright errors across test suites (including the `TrackingActor` annotation bug in `test_actor.py`, `Iterator` generator return annotation in `test_result_new.py`, and `on_message` overrides/narrowing across actor, taskgroup, and HAMT tests).
+
 ## 0.2.0 - 2027-01-01
 
 ### Added

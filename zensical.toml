@@ -1,0 +1,48 @@
+[project]
+site_name = "hulista"
+site_description = "Functional programming and structured-concurrency building blocks for Python"
+site_url = "https://rahulrajaram.github.io/hulista/"
+repo_url = "https://github.com/rahulrajaram/hulista"
+repo_name = "rahulrajaram/hulista"
+edit_uri = "edit/master/docs/"
+
+nav = [
+  { "Home" = "index.md" },
+  { "Getting Started" = "getting-started.md" },
+  { "Package Guide" = "packages.md" },
+  { "Releasing" = "releasing.md" },
+  { "Zensical Migration" = "zensical-migration.md" },
+]
+
+extra_css = ["stylesheets/extra.css"]
+
+[project.theme]
+variant = "classic"
+features = [
+  "navigation.tabs",
+  "navigation.sections",
+  "navigation.top",
+  "content.code.copy",
+  "content.action.edit",
+]
+
+[project.theme.font]
+text = "IBM Plex Sans"
+code = "IBM Plex Mono"
+
+[project.theme.palette]
+scheme = "default"
+primary = "teal"
+accent = "amber"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+def_list = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight = {}
+pymdownx.inlinehilite = {}
+pymdownx.snippets = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true

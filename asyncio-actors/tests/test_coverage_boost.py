@@ -2,6 +2,7 @@
 
 Covers uncovered branches in dispatch_actor.py, actor.py, and inbox.py.
 """
+# pyright: reportAttributeAccessIssue=false
 from __future__ import annotations
 
 import asyncio
@@ -79,7 +80,7 @@ def test_resolve_annotations_fallback_when_get_type_hints_fails():
     from asyncio_actors.dispatch_actor import _resolve_annotations_at_decoration
 
     # Create a function with annotations that will fail get_type_hints.
-    def handler(self, msg: "NonExistentType") -> str:  # noqa: F821
+    def handler(self, msg: "NonExistentType") -> str:  # noqa: F821  # pyright: ignore[reportUndefinedVariable]
         return "ok"
 
     # _resolve_annotations_at_decoration should fall back without crashing.

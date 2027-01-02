@@ -1,4 +1,5 @@
 """Tests for predicate dispatch."""
+# pyright: reportFunctionMemberAccess=false
 from __future__ import annotations
 
 import pytest

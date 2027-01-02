@@ -16,9 +16,9 @@ R = TypeVar('R')
 class Envelope:
     """Metadata wrapper applied to every message in transit."""
     message: Any
-    sender: ActorRef[Any] | None
-    correlation_id: str | None
-    timestamp: float
+    sender: ActorRef[Any] | None = ...
+    correlation_id: str | None = ...
+    timestamp: float = ...
 
 
 class ActorRef(Generic[M]):

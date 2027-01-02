@@ -1,4 +1,5 @@
 """Tests for ActorRef.ask_result() — Result-returning variant of ask()."""
+# pyright: reportAttributeAccessIssue=false
 from __future__ import annotations
 
 import asyncio
@@ -231,12 +232,12 @@ def test_get_result_types_import_error(monkeypatch):
             raise ImportError(f"Mocked: {name} not available")
 
     blocker = _BlockFinder()
-    sys.meta_path.insert(0, blocker)
+    sys.meta_path.insert(0, blocker)  # pyright: ignore[reportArgumentType]
     try:
         with pytest.raises(ImportError, match="fp-combinators"):
             _get_result_types()
     finally:
-        sys.meta_path.remove(blocker)
+        sys.meta_path.remove(blocker)  # pyright: ignore[reportArgumentType]
         # Restore original modules.
         for key in list(sys.modules):
             if key not in original:

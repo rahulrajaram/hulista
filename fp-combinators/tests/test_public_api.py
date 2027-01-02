@@ -26,7 +26,13 @@ def test_public_imports_expose_exported_symbols():
     assert try_pipe("42", int) == Ok(42)
     assert isinstance(Err("boom"), Result)
     assert resilient_pipe(2, lambda x: x + 1) == 3
-    assert when(lambda x: x > 0, lambda x: x * 2)(4) == 8
+    def is_pos(x: int) -> bool:
+        return x > 0
+
+    def double(x: int) -> int:
+        return x * 2
+
+    assert when(is_pos, double)(4) == 8
     traced_value, traced = traced_pipe(2, lambda x: x + 1)
     assert traced_value == 3
     assert isinstance(traced[0], TraceEntry)

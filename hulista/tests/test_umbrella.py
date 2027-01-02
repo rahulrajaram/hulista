@@ -248,8 +248,8 @@ async def test_actor_system_with_collector() -> None:
     """ActorSystem + CollectorTaskGroup smoke test."""
 
     class Squarer(hulista.Actor):
-        async def on_message(self, n: int) -> int:
-            return n * n
+        async def on_message(self, message: int) -> int:  # pyright: ignore[reportIncompatibleMethodOverride]
+            return message * message
 
     async with hulista.ActorSystem() as system:
         ref = await system.spawn(Squarer)
