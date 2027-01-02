@@ -15,12 +15,12 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - `asyncio-actors`: replace the 1 Hz idle `asyncio.wait_for(..., timeout=1.0)` poll in `Actor._run()` with event-driven inbox wakeups on message arrival or `stop()`.
-- Tooling & metadata: bump `mypy` dev floor to `>=2.5.0`, add Python 3.14 classifiers across package manifests, update `docs/requirements.txt` to `mkdocs>=1.6.1,<2`, `mkdocs-material>=9.8.3,<10`, and `pymdown-extensions>=14.0.1,<15`, and update CI Actions via merged Dependabot PRs (#56, #59, #60, #63).
+- Tooling & metadata: bump `mypy` dev floor to `>=2.5.0`, add Python 3.14 classifiers to the 5 manifests that declare `classifiers`, update `docs/requirements.txt` to `mkdocs>=1.6.1,<2`, `mkdocs-material>=9.8.3,<10`, and `pymdown-extensions>=14.0.1,<15`, and update CI Actions via merged Dependabot PRs (#56, #59, #60, #63).
 
 ### Fixed
 
 - `asyncio-actors`: `ActorRef.ask_result()` now forwards `sender` and `correlation_id` to `ask()`, and `actor.pyi` widens `sender` to `ActorRef[Any] | None`.
-- `asyncio-actors`: `Inbox.drain_into()` now enforces target closed state, capacity, overflow policy, `_not_full` signals, and `_notify_waiters()` inside a `finally` block.
+- `asyncio-actors`: `Inbox.drain_into()` now checks target closed state before draining, enforces capacity and overflow policy in the loop, and updates `_not_full` signals and `_notify_waiters()` in a `finally` block.
 - `fp-combinators`: `async_sequence()` now closes remaining unawaited coroutines on short-circuit `Err` for sequence inputs without consuming lazy generators (eliminates pytest `RuntimeWarning`s).
 - `persistent-collections`: ignore unused loop variable in `PersistentMap.__iter__` and fix `PersistentMap.values()` typing compatibility.
 - `live-dispatch`: replace bare `except:` with `except Exception:` in the `versioned()` docstring example.

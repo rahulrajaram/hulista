@@ -278,6 +278,60 @@ class TestOneForOne:
         except asyncio.CancelledError:
             pass
 
+    @pytest.mark.asyncio
+    async def test_on_stop_does_not_restart_permanent_child(self):
+        starts = 0
+
+        class CountingWorker(Actor):
+            async def on_start(self):
+                nonlocal starts
+                starts += 1
+
+            async def on_message(self, msg):
+                return msg
+
+        class App(Supervisor):
+            strategy = SupervisorStrategy.ONE_FOR_ONE
+            children_specs = [ChildSpec(CountingWorker, restart=RestartType.PERMANENT)]
+
+        sup = App()
+        task = asyncio.create_task(sup._run())
+        await asyncio.sleep(0.05)
+        assert starts == 1
+        await sup.stop()
+        await asyncio.sleep(0.05)
+        assert starts == 1
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+    @pytest.mark.asyncio
+    async def test_exhausted_child_skipped_in_restart_all(self, monkeypatch):
+        spec1 = ChildSpec(AlwaysCrashWorker)
+        spec2 = ChildSpec(StableWorker)
+        sup = Supervisor()
+        sup.children_specs = [spec1, spec2]
+        a1, a2 = AlwaysCrashWorker(), StableWorker()
+        sup._children = [
+            (spec1, a1, asyncio.create_task(asyncio.sleep(10))),
+            (spec2, a2, asyncio.create_task(asyncio.sleep(10))),
+        ]
+        sup._exhausted_specs.add(id(spec1))
+        started: list[ChildSpec] = []
+        notified: list[tuple[ChildSpec, int]] = []
+
+        async def fake_start(spec: ChildSpec, *, previous_actor=None, preserve_inbox=False):
+            started.append(spec)
+            return StableWorker()
+
+        monkeypatch.setattr(sup, "_start_child", fake_start)
+        monkeypatch.setattr(sup, "on_child_restart", lambda s, a: notified.append((s, a)))
+        await sup._restart_all()
+        assert started == [spec2]
+        assert notified == [(spec2, 1)]
+
 
 # --- Temporary restart type ---
 

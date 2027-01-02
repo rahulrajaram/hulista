@@ -99,6 +99,22 @@ class TestAsyncSequence:
         assert created == [1, 2]
 
     @pytest.mark.asyncio
+    async def test_exception_closes_unawaited_coroutines_without_warning(self):
+        import warnings
+
+        async def boom():
+            raise RuntimeError("boom in sequence")
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", RuntimeWarning)
+            coro = ok_after(30)
+            with pytest.raises(RuntimeError, match="boom in sequence"):
+                await async_sequence([ok_after(10), boom(), coro])
+            assert coro.cr_frame is None
+        runtime_warnings = [w for w in caught if issubclass(w.category, RuntimeWarning)]
+        assert runtime_warnings == []
+
+    @pytest.mark.asyncio
     async def test_preserves_order(self):
         awaitables = [ok_after(100), ok_after(1), ok_after(50)]
         result = await async_sequence(awaitables)

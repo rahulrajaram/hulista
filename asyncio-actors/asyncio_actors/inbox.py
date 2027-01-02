@@ -179,12 +179,26 @@ class Inbox(Generic[T]):
             RuntimeError: If *other* is closed.
             InboxFull: If *other* is full and its policy is not DROP_OLDEST.
         """
+        if other is self:
+            return 0
         if other._closed:
             raise RuntimeError("Target inbox is closed")
 
         count = 0
         try:
             while self._stash or self._queue:
+                # Deliver directly to any pending waiter on target before checking full.
+                delivered = False
+                while other._waiters:
+                    fut = other._waiters.popleft()
+                    if not fut.done():
+                        msg = self._stash.popleft() if self._stash else self._queue.popleft()
+                        fut.set_result(msg)
+                        count += 1
+                        delivered = True
+                        break
+                if delivered:
+                    continue
                 if other.full:
                     if other._policy == OverflowPolicy.DROP_OLDEST:
                         other._drop_oldest()

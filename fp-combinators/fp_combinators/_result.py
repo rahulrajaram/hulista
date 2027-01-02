@@ -300,7 +300,14 @@ async def async_sequence(
     """
     values: list[T] = []
     for idx, aw in enumerate(results):
-        r = await aw
+        try:
+            r = await aw
+        except BaseException:
+            if isinstance(results, Sequence):
+                for remaining in results[idx + 1 :]:
+                    if inspect.iscoroutine(remaining):
+                        remaining.close()
+            raise
         if isinstance(r, Err):
             if isinstance(results, Sequence):
                 for remaining in results[idx + 1 :]:

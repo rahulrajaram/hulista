@@ -1,6 +1,8 @@
 """Tests for CircuitBreaker."""
 from __future__ import annotations
 
+import pytest
+
 import asyncio_actors.circuit_breaker as circuit_breaker_module
 
 from asyncio_actors.circuit_breaker import CircuitBreaker, CircuitState
@@ -355,3 +357,30 @@ class TestReset:
             (CircuitState.OPEN, CircuitState.HALF_OPEN),
             (CircuitState.HALF_OPEN, CircuitState.CLOSED),
         ]
+
+    def test_on_state_change_sees_updated_bookkeeping_and_survives_error(self):
+        seen_reentrant: list[bool] = []
+        cb_ref: list[CircuitBreaker] = []
+
+        def on_change(old: CircuitState, new: CircuitState) -> None:
+            if new is CircuitState.HALF_OPEN:
+                seen_reentrant.append(cb_ref[0].allow_request(now=t(10)))
+            elif new is CircuitState.CLOSED:
+                raise RuntimeError("observer failed")
+
+        cb = CircuitBreaker(
+            failure_threshold=1,
+            recovery_timeout=5.0,
+            half_open_max_calls=1,
+            on_state_change=on_change,
+        )
+        cb_ref.append(cb)
+        cb.record_failure(now=t(0))
+        assert cb.allow_request(now=t(6)) is True
+        assert seen_reentrant == [False]  # probe slot already reserved
+        with pytest.raises(RuntimeError, match="observer failed"):
+            cb.reset()
+        assert cb.state is CircuitState.CLOSED
+        assert cb._failure_count == 0
+        assert cb._success_count == 0
+        assert cb._half_open_calls == 0

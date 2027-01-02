@@ -123,6 +123,26 @@ def test_drain_into_respects_closed_policy_and_waiters() -> None:
         loop.close()
 
 
+def test_drain_into_self_and_drop_oldest_with_waiter() -> None:
+    self_inbox: Inbox[int] = Inbox(maxsize=2)
+    self_inbox._queue.append(99)
+    assert self_inbox.drain_into(self_inbox) == 0
+    assert list(self_inbox._queue) == [99]
+
+    loop = asyncio.new_event_loop()
+    try:
+        dest: Inbox[int] = Inbox(maxsize=2, policy=OverflowPolicy.DROP_OLDEST)
+        waiter = loop.create_future()
+        dest._waiters.append(waiter)
+        src: Inbox[int] = Inbox(maxsize=4)
+        src._queue.extend([1, 2, 3])
+        assert src.drain_into(dest) == 3
+        assert waiter.done() and waiter.result() == 1
+        assert list(dest._queue) == [2, 3]
+    finally:
+        loop.close()
+
+
 @pytest.mark.asyncio
 async def test_receive_timeout_after_stashing_unmatched_message() -> None:
     inbox: Inbox[object] = Inbox(maxsize=2)

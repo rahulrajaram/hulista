@@ -7,6 +7,7 @@
 import ast
 import inspect
 import sys
+import types
 import typing
 from typing import Any, Callable, ClassVar
 
@@ -95,9 +96,16 @@ def _resolve_string_annotation(
     return _resolve_annotation_node(node, globalns, localns)
 
 
+def _is_union_operand(part: Any) -> bool:
+    return (
+        isinstance(part, (type, types.UnionType))
+        or getattr(part, "__origin__", None) is not None
+    )
+
+
 def _safe_union(*parts: Any) -> Any:
-    """Combine type objects with ``|``, returning ``_UNRESOLVED`` on TypeError."""
-    if not parts:
+    """Combine type objects with ``|``, returning ``_UNRESOLVED`` for invalid operands."""
+    if not parts or not all(_is_union_operand(part) for part in parts):
         return _UNRESOLVED
     try:
         result = parts[0]
