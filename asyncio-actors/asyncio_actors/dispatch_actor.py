@@ -7,6 +7,7 @@
 import ast
 import inspect
 import sys
+import types
 import typing
 from typing import Any, Callable, ClassVar
 
@@ -95,6 +96,26 @@ def _resolve_string_annotation(
     return _resolve_annotation_node(node, globalns, localns)
 
 
+def _is_union_operand(part: Any) -> bool:
+    return (
+        isinstance(part, (type, types.UnionType))
+        or getattr(part, "__origin__", None) is not None
+    )
+
+
+def _safe_union(*parts: Any) -> Any:
+    """Combine type objects with ``|``, returning ``_UNRESOLVED`` for invalid operands."""
+    if not parts or not all(_is_union_operand(part) for part in parts):
+        return _UNRESOLVED
+    try:
+        result = parts[0]
+        for part in parts[1:]:
+            result = result | part
+        return result
+    except TypeError:
+        return _UNRESOLVED
+
+
 def _resolve_annotation_node(
     node: ast.AST,
     globalns: dict[str, Any],
@@ -105,9 +126,7 @@ def _resolve_annotation_node(
 
     if isinstance(node, ast.Attribute):
         base = _resolve_annotation_node(node.value, globalns, localns)
-        if base is _UNRESOLVED:
-            return _UNRESOLVED
-        return getattr(base, node.attr, _UNRESOLVED)
+        return _UNRESOLVED if base is _UNRESOLVED else getattr(base, node.attr, _UNRESOLVED)
 
     if isinstance(node, ast.Constant) and node.value is None:
         return type(None)
@@ -117,10 +136,7 @@ def _resolve_annotation_node(
         right = _resolve_annotation_node(node.right, globalns, localns)
         if left is _UNRESOLVED or right is _UNRESOLVED:
             return _UNRESOLVED
-        try:
-            return left | right
-        except TypeError:
-            return _UNRESOLVED
+        return _safe_union(left, right)
 
     if isinstance(node, ast.Subscript):
         base = _resolve_annotation_node(node.value, globalns, localns)
@@ -131,19 +147,9 @@ def _resolve_annotation_node(
             return _UNRESOLVED
         resolved_args = typing.cast(tuple[Any, ...], args)
         if base is typing.Union:
-            try:
-                result = resolved_args[0]
-                for part in resolved_args[1:]:
-                    result = result | part
-                return result
-            except TypeError:
-                return _UNRESOLVED
+            return _safe_union(*resolved_args)
         if base is typing.Optional and len(resolved_args) == 1:
-            try:
-                return resolved_args[0] | type(None)
-            except TypeError:
-                return _UNRESOLVED
-        return _UNRESOLVED
+            return _safe_union(resolved_args[0], type(None))
 
     return _UNRESOLVED
 

@@ -452,3 +452,30 @@ class TestResultTap:
     def test_tap_identity_law_for_pure_callback(self):
         for r in (Ok(42), Err("nope")):
             assert r.tap(lambda _: None) == r
+
+    @pytest.mark.asyncio
+    async def test_async_tap_and_async_tap_err(self):
+        seen: list[str] = []
+
+        async def record_ok(v: int) -> None:
+            seen.append(f"ok:{v}")
+
+        async def record_err(e: str) -> None:
+            seen.append(f"err:{e}")
+
+        ok_r: Result[int, str] = Ok(7)
+        err_r: Result[int, str] = Err("bad")
+        assert await ok_r.async_tap(record_ok, record_err) is ok_r
+        assert await err_r.async_tap(record_ok, record_err) is err_r
+        assert await err_r.async_tap(record_ok) is err_r
+        assert await ok_r.async_tap_err(record_err) is ok_r
+        assert await err_r.async_tap_err(record_err) is err_r
+        assert seen == ["ok:7", "err:bad", "err:bad"]
+
+    @pytest.mark.asyncio
+    async def test_async_tap_propagates_exception(self):
+        async def boom(_v: int) -> None:
+            raise RuntimeError("async tap boom")
+
+        with pytest.raises(RuntimeError, match="async tap boom"):
+            await Ok(1).async_tap(boom)

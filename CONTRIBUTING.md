@@ -47,7 +47,7 @@ Source distributions intentionally exclude repo test suites and benchmark fixtur
 
 ## Docs
 
-The public docs site is built with MkDocs from [`docs/`](docs/). Install the docs toolchain with:
+The public docs site is built with Zensical from [`docs/`](docs/). Install the docs toolchain with:
 
 ```bash
 python -m pip install -r docs/requirements.txt

@@ -156,6 +156,7 @@ async def test_ref_stop_idempotent():
         await asyncio.sleep(0.05)
         # Second call on an already-stopped actor must not raise.
         await ref.stop()
+        assert ref.is_alive is False
 
 
 @pytest.mark.asyncio
@@ -623,14 +624,18 @@ async def test_inbox_close_unblocks_waiting_put():
     inbox: Inbox = Inbox(maxsize=1, policy=OverflowPolicy.BLOCK)
     await inbox.put("fill")
 
+    closed_err = asyncio.Event()
+
     async def blocked_put():
         with pytest.raises(RuntimeError, match="closed"):
             await inbox.put("blocked")
+        closed_err.set()
 
     task = asyncio.create_task(blocked_put())
     await asyncio.sleep(0.01)
     inbox.close()
     await asyncio.wait_for(task, timeout=1.0)
+    assert closed_err.is_set()
 
 
 @pytest.mark.asyncio

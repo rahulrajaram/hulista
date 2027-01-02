@@ -41,7 +41,7 @@ jobs:
           enablement: true
 
       - name: Build docs site
-        run: python -m mkdocs build --strict
+        run: python -m zensical build -f mkdocs.yml -c -s
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5.0.1

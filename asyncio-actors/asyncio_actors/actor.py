@@ -345,6 +345,15 @@ class Actor:
     # Internal run loop — managed by ActorSystem
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _unpack_envelope(raw: Any) -> tuple[Any, Envelope | None, asyncio.Future[Any] | None]:
+        """Extract (payload, envelope, reply_future) from an inbox item."""
+        if isinstance(raw, _AskEnvelope):
+            return raw.envelope.message, raw.envelope, raw.reply_future
+        if isinstance(raw, Envelope):
+            return raw.message, raw, None
+        return raw, None, None
+
     async def _run(self) -> None:
         """Main actor loop.  Called (and potentially restarted) by the system."""
         self._running = True
@@ -358,20 +367,7 @@ class Actor:
                     # Inbox closed — exit cleanly.
                     break
 
-                # Unwrap ask() envelopes so on_message sees the real payload.
-                if isinstance(raw, _AskEnvelope):
-                    self._reply_future = raw.reply_future
-                    self.envelope = raw.envelope
-                    actual_msg = raw.envelope.message
-                elif isinstance(raw, Envelope):
-                    self._reply_future = None
-                    self.envelope = raw
-                    actual_msg = raw.message
-                else:
-                    # Legacy bare message — kept for safety
-                    self._reply_future = None
-                    self.envelope = None
-                    actual_msg = raw
+                actual_msg, self.envelope, self._reply_future = self._unpack_envelope(raw)
 
                 try:
                     result = await self.on_message(actual_msg)

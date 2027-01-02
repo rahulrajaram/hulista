@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+import weakref
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -84,11 +85,30 @@ class Supervisor(Actor):
             )
             for spec in self.children_specs
         }
+        self._restart_counts: dict[int, int] = {id(spec): 0 for spec in self.children_specs}
+        self._exhausted_specs: set[int] = set()
+        self._restarting_actors: weakref.WeakSet[Actor] = weakref.WeakSet()
+        self._stopping: bool = False
+
+    def _notify_child_restart(self, spec: ChildSpec) -> None:
+        key = id(spec)
+        attempt = self._restart_counts.get(key, 0) + 1
+        self._restart_counts[key] = attempt
+        self.on_child_restart(spec, attempt)
+
+    def _remove_child(self, actor: Actor) -> None:
+        self._children = [(s, a, t) for s, a, t in self._children if a is not actor]
 
     async def on_start(self) -> None:
         """Start all children defined in children_specs."""
         for spec in self.children_specs:
             await self._start_child(spec)
+
+    def on_child_restart(self, spec: ChildSpec, attempt: int) -> None:
+        """Optional hook called whenever a child is scheduled to restart."""
+
+    def on_child_exhausted(self, spec: ChildSpec) -> None:
+        """Optional hook called when a child exceeds max_restarts."""
 
     async def _start_child(
         self,
@@ -98,6 +118,8 @@ class Supervisor(Actor):
         preserve_inbox: bool = False,
     ) -> Actor:
         """Create and start a single child actor."""
+        if self._stopping:
+            raise RuntimeError("Supervisor is stopping")
         actor = spec.actor_cls(*spec.args, **spec.kwargs)
         if previous_actor is not None:
             if preserve_inbox and not previous_actor._inbox._closed:
@@ -129,6 +151,9 @@ class Supervisor(Actor):
             try:
                 await actor._run()
                 self._consecutive_failures[key] = 0
+                if self._stopping or actor in self._restarting_actors:
+                    self._restarting_actors.discard(actor)
+                    return
                 # Clean exit
                 if spec.restart == RestartType.PERMANENT:
                     policy = self._restart_policies.setdefault(
@@ -145,17 +170,26 @@ class Supervisor(Actor):
                             policy.max_restarts,
                             policy.restart_window_seconds,
                         )
+                        self._exhausted_specs.add(key)
+                        self._remove_child(actor)
+                        self.on_child_exhausted(spec)
                         return
                     logger.info("Restarting permanent child %s after clean exit",
                                 spec.actor_cls.__name__)
                     await self._handle_child_exit(spec, actor, normal=True)
+                else:
+                    self._remove_child(actor)
                 return
             except Exception as e:
+                if self._stopping or actor in self._restarting_actors:
+                    self._restarting_actors.discard(actor)
+                    return
                 self._consecutive_failures[key] = self._consecutive_failures.get(key, 0) + 1
                 logger.error("Child %s crashed: %s", spec.actor_cls.__name__, e)
                 if spec.restart == RestartType.TEMPORARY:
                     logger.info("Not restarting temporary child %s",
                                 spec.actor_cls.__name__)
+                    self._remove_child(actor)
                     return
 
                 policy = self._restart_policies.setdefault(
@@ -172,6 +206,9 @@ class Supervisor(Actor):
                         policy.max_restarts,
                         policy.restart_window_seconds,
                     )
+                    self._exhausted_specs.add(key)
+                    self._remove_child(actor)
+                    self.on_child_exhausted(spec)
                     return
 
                 # Exponential backoff before restart
@@ -180,6 +217,9 @@ class Supervisor(Actor):
                     _BACKOFF_MAX,
                 )
                 await _sleep(delay)
+                if self._stopping or actor in self._restarting_actors:
+                    self._restarting_actors.discard(actor)
+                    return
 
                 await self._handle_child_exit(spec, actor, normal=False)
                 return  # _handle_child_exit creates a new watcher task
@@ -200,6 +240,7 @@ class Supervisor(Actor):
 
     async def _restart_child(self, spec: ChildSpec, old_actor: Actor) -> None:
         """Restart a single child."""
+        self._notify_child_restart(spec)
         await self._start_child(
             spec,
             previous_actor=old_actor,
@@ -207,20 +248,32 @@ class Supervisor(Actor):
         )
 
     async def _restart_all(self) -> None:
-        """Stop all children and restart them."""
+        """Stop all children and restart non-exhausted, non-TEMPORARY ones."""
+        if self._stopping:
+            return
         children = list(self._children)
         # Stop all
         current_task = asyncio.current_task()
         for _, actor, task in children:
+            self._restarting_actors.add(actor)
             await actor.stop()
             if task is not current_task:
                 task.cancel()
-        # Restart all
+        # Restart non-exhausted, non-TEMPORARY children
         for spec, old_actor, _ in children:
+            if self._stopping:
+                self._restarting_actors.discard(old_actor)
+                return
+            if id(spec) in self._exhausted_specs or spec.restart == RestartType.TEMPORARY:
+                self._remove_child(old_actor)
+                continue
+            self._notify_child_restart(spec)
             await self._start_child(spec, previous_actor=old_actor)
 
     async def _restart_rest(self, failed_spec: ChildSpec) -> None:
-        """Restart the failed child and all children started after it."""
+        """Restart the failed child and non-exhausted, non-TEMPORARY children started after it."""
+        if self._stopping:
+            return
         idx = None
         for i, (spec, _, _) in enumerate(self._children):
             if spec is failed_spec:
@@ -233,11 +286,19 @@ class Supervisor(Actor):
         rest = list(self._children[idx:])
         current_task = asyncio.current_task()
         for spec, actor, task in rest:
+            self._restarting_actors.add(actor)
             await actor.stop()
             if task is not current_task:
                 task.cancel()
-        # Restart
+        # Restart non-exhausted, non-TEMPORARY children
         for spec, old_actor, _ in rest:
+            if self._stopping:
+                self._restarting_actors.discard(old_actor)
+                return
+            if id(spec) in self._exhausted_specs or spec.restart == RestartType.TEMPORARY:
+                self._remove_child(old_actor)
+                continue
+            self._notify_child_restart(spec)
             await self._start_child(
                 spec,
                 previous_actor=old_actor,
@@ -250,10 +311,12 @@ class Supervisor(Actor):
 
     async def on_stop(self) -> None:
         """Stop all children."""
-        for _, actor, task in self._children:
+        self._stopping = True
+        children = list(self._children)
+        self._children.clear()
+        for _, actor, task in children:
             await actor.stop()
             task.cancel()
-        self._children.clear()
 
     def child_refs(self) -> list[ActorRef]:
         """Return ActorRefs for all managed children."""

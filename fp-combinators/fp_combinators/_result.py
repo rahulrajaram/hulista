@@ -90,6 +90,27 @@ class Result(Generic[T, E]):
             on_err(self.error)
         return self
 
+    async def async_tap(
+        self,
+        on_ok: Callable[[T], Awaitable[Any]],
+        on_err: Callable[[E], Awaitable[Any]] | None = None,
+    ) -> Result[T, E]:
+        """Await a side-effect callback without transforming the Result."""
+        if isinstance(self, Ok):
+            await on_ok(self.value)
+        elif on_err is not None and isinstance(self, Err):
+            await on_err(self.error)
+        return self
+
+    async def async_tap_err(
+        self,
+        on_err: Callable[[E], Awaitable[Any]],
+    ) -> Result[T, E]:
+        """Await a side-effect callback on Err without transforming the Result."""
+        if isinstance(self, Err):
+            await on_err(self.error)
+        return self
+
     async def async_map(self, f: Callable[[T], Awaitable[U]]) -> Result[U, E]:
         """Apply an async function to the Ok value, or pass through Err."""
         if isinstance(self, Ok):
@@ -279,7 +300,14 @@ async def async_sequence(
     """
     values: list[T] = []
     for idx, aw in enumerate(results):
-        r = await aw
+        try:
+            r = await aw
+        except BaseException:
+            if isinstance(results, Sequence):
+                for remaining in results[idx + 1 :]:
+                    if inspect.iscoroutine(remaining):
+                        remaining.close()
+            raise
         if isinstance(r, Err):
             if isinstance(results, Sequence):
                 for remaining in results[idx + 1 :]:

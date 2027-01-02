@@ -8,6 +8,7 @@ States:
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from enum import Enum
 
 
@@ -40,7 +41,7 @@ class CircuitBreaker:
     __slots__ = (
         '_failure_threshold', '_recovery_timeout', '_half_open_max_calls',
         '_state', '_failure_count', '_success_count',
-        '_last_failure_time', '_half_open_calls',
+        '_last_failure_time', '_half_open_calls', '_on_state_change',
     )
 
     def __init__(
@@ -48,6 +49,8 @@ class CircuitBreaker:
         failure_threshold: int = 5,
         recovery_timeout: float = 30.0,
         half_open_max_calls: int = 1,
+        *,
+        on_state_change: Callable[[CircuitState, CircuitState], None] | None = None,
     ):
         self._failure_threshold = failure_threshold
         self._recovery_timeout = recovery_timeout
@@ -57,6 +60,15 @@ class CircuitBreaker:
         self._success_count = 0
         self._last_failure_time: float = 0.0
         self._half_open_calls = 0
+        self._on_state_change = on_state_change
+
+    def _set_state(self, new_state: CircuitState) -> None:
+        old_state = self._state
+        if new_state is old_state:
+            return
+        self._state = new_state
+        if self._on_state_change is not None:
+            self._on_state_change(old_state, new_state)
 
     @property
     def state(self) -> CircuitState:
@@ -77,9 +89,9 @@ class CircuitBreaker:
 
         if self._state == CircuitState.OPEN:
             if now - self._last_failure_time >= self._recovery_timeout:
-                self._state = CircuitState.HALF_OPEN
                 self._half_open_calls = 1
                 self._success_count = 0
+                self._set_state(CircuitState.HALF_OPEN)
                 return True
             return False
 
@@ -102,14 +114,14 @@ class CircuitBreaker:
 
         if self._state == CircuitState.HALF_OPEN:
             # Failure during recovery — go back to OPEN
-            self._state = CircuitState.OPEN
             self._half_open_calls = 0
             self._success_count = 0
+            self._set_state(CircuitState.OPEN)
             return
 
         self._failure_count += 1
         if self._failure_count >= self._failure_threshold:
-            self._state = CircuitState.OPEN
+            self._set_state(CircuitState.OPEN)
 
     def record_success(self) -> None:
         """Record a successful request."""
@@ -122,7 +134,7 @@ class CircuitBreaker:
 
     def reset(self) -> None:
         """Reset the circuit breaker to CLOSED state."""
-        self._state = CircuitState.CLOSED
         self._failure_count = 0
         self._success_count = 0
         self._half_open_calls = 0
+        self._set_state(CircuitState.CLOSED)

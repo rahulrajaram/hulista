@@ -16,15 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-        include:
-          - python-version: "3.14"
-            allow-prereleases: true
-          - python-version: "3.15"
-            allow-prereleases: true
-            experimental: true
 
     name: Python ${{ matrix.python-version }}
-    continue-on-error: ${{ matrix.experimental || false }}
 
     env:
       HULISTA_PYTHONPATH: "${{ github.workspace }}/asyncio-actors:${{ github.workspace }}/fp-combinators:${{ github.workspace }}/live-dispatch:${{ github.workspace }}/persistent-collections:${{ github.workspace }}/sealed-typing:${{ github.workspace }}/taskgroup-collect:${{ github.workspace }}/with-update:${{ github.workspace }}/hulista"
@@ -39,7 +32,6 @@ jobs:
         uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-          allow-prereleases: ${{ matrix.allow-prereleases || false }}
 
       - name: Install test dependencies
         run: uv pip install --system pytest pytest-asyncio pytest-cov pytest-benchmark mypy build

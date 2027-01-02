@@ -79,7 +79,7 @@ security:
 	rm -f "$$tmpfile"
 
 docs-build:
-	$(PYTHON) -m mkdocs build --strict
+	$(PYTHON) -m zensical build -f mkdocs.yml -c -s
 
 docs-serve:
-	$(PYTHON) -m mkdocs serve
+	$(PYTHON) -m zensical serve -f mkdocs.yml

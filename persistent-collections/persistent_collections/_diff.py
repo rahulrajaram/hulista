@@ -113,6 +113,16 @@ def _diff_nodes(n1: Any, n2: Any, shift: int) -> Iterator[Change]:
         yield from _diff_mixed(n1, n2, shift)
 
 
+def _yield_bitmap_slot(key: Any, value: Any, change_type: ChangeType) -> Iterator[Change]:
+    """Emit added/removed Change(s) for a single-sided bitmap slot."""
+    if key is None:
+        yield from _yield_all(value, change_type)
+    elif change_type is ChangeType.ADDED:
+        yield Change(ChangeType.ADDED, key, new_value=value)
+    else:
+        yield Change(ChangeType.REMOVED, key, old_value=value)
+
+
 def _diff_bitmap_bitmap(n1: _BitmapNode, n2: _BitmapNode, shift: int) -> Iterator[Change]:
     """Diff two BitmapNodes by walking their bitmaps."""
     combined = n1.bitmap | n2.bitmap
@@ -128,17 +138,13 @@ def _diff_bitmap_bitmap(n1: _BitmapNode, n2: _BitmapNode, shift: int) -> Iterato
         if in1 and in2:
             idx1 = _popcount(n1.bitmap & (bit - 1))
             idx2 = _popcount(n2.bitmap & (bit - 1))
-            k1 = n1.array[2 * idx1]
-            v1 = n1.array[2 * idx1 + 1]
-            k2 = n2.array[2 * idx2]
-            v2 = n2.array[2 * idx2 + 1]
+            k1, v1 = n1.array[2 * idx1], n1.array[2 * idx1 + 1]
+            k2, v2 = n2.array[2 * idx2], n2.array[2 * idx2 + 1]
 
             if k1 is None and k2 is None:
-                # Both subnodes — recurse
                 if v1 is not v2:
                     yield from _diff_nodes(v1, v2, shift + BITS_PER_LEVEL)
             elif k1 is not None and k2 is not None:
-                # Both leaves
                 if _keys_equal(k1, k2):
                     if v1 != v2:
                         yield Change(ChangeType.MODIFIED, k1, old_value=v1, new_value=v2)
@@ -147,26 +153,12 @@ def _diff_bitmap_bitmap(n1: _BitmapNode, n2: _BitmapNode, shift: int) -> Iterato
                     yield Change(ChangeType.ADDED, k2, new_value=v2)
             else:
                 yield from _diff_materialized_entries(k1, v1, k2, v2)
-
         elif in1:
-            # Only in n1 — removed
             idx1 = _popcount(n1.bitmap & (bit - 1))
-            k1 = n1.array[2 * idx1]
-            v1 = n1.array[2 * idx1 + 1]
-            if k1 is None:
-                yield from _yield_all(v1, ChangeType.REMOVED)
-            else:
-                yield Change(ChangeType.REMOVED, k1, old_value=v1)
-
+            yield from _yield_bitmap_slot(n1.array[2 * idx1], n1.array[2 * idx1 + 1], ChangeType.REMOVED)
         else:
-            # Only in n2 — added
             idx2 = _popcount(n2.bitmap & (bit - 1))
-            k2 = n2.array[2 * idx2]
-            v2 = n2.array[2 * idx2 + 1]
-            if k2 is None:
-                yield from _yield_all(v2, ChangeType.ADDED)
-            else:
-                yield Change(ChangeType.ADDED, k2, new_value=v2)
+            yield from _yield_bitmap_slot(n2.array[2 * idx2], n2.array[2 * idx2 + 1], ChangeType.ADDED)
 
 
 def _diff_array_array(n1: _ArrayNode, n2: _ArrayNode, shift: int) -> Iterator[Change]:
