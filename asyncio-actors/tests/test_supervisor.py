@@ -391,6 +391,104 @@ class TestOneForOne:
         assert not any(a is a_temp for _, a, _ in sup._children)
         assert len(sup._restarting_actors) == 0
 
+    @pytest.mark.asyncio
+    async def test_stopping_guards_and_restart_rest_skips_temporary(self, monkeypatch):
+        spec1 = ChildSpec(StableWorker, restart=RestartType.PERMANENT)
+        spec2 = ChildSpec(StableWorker, restart=RestartType.TEMPORARY)
+        sup = Supervisor()
+        sup.children_specs = [spec1, spec2]
+        a1, a2 = StableWorker(), StableWorker()
+        sup._children = [
+            (spec1, a1, asyncio.create_task(asyncio.sleep(10))),
+            (spec2, a2, asyncio.create_task(asyncio.sleep(10))),
+        ]
+        started: list[ChildSpec] = []
+
+        async def fake_start(spec: ChildSpec, *, previous_actor=None, preserve_inbox=False):
+            started.append(spec)
+            return StableWorker()
+
+        monkeypatch.setattr(sup, "_start_child", fake_start)
+        await sup._restart_rest(spec1)
+        assert started == [spec1]
+        assert not any(a is a2 for _, a, _ in sup._children)
+
+        # _stopping suppresses _restart_all, _restart_rest, and _start_child.
+        sup._stopping = True
+        await sup._restart_all()
+        await sup._restart_rest(spec1)
+        assert started == [spec1]
+
+    @pytest.mark.asyncio
+    async def test_start_child_rejects_when_stopping_and_watch_skips_restarting(self):
+        sup = Supervisor()
+        sup._stopping = True
+        with pytest.raises(RuntimeError, match="Supervisor is stopping"):
+            await sup._start_child(ChildSpec(StableWorker))
+
+        sup2 = Supervisor()
+        spec = ChildSpec(StableWorker, restart=RestartType.PERMANENT)
+        actor = StableWorker()
+        sup2._restarting_actors.add(actor)
+
+        async def exit_cleanly():
+            return None
+
+        actor._run = exit_cleanly  # type: ignore[method-assign]
+        await sup2._watch_child(spec, actor)
+        assert actor not in sup2._restarting_actors
+
+        # Crash path also skips restart when actor is marked restarting.
+        actor2 = StableWorker()
+        sup2._restarting_actors.add(actor2)
+
+        async def crash():
+            raise RuntimeError("boom during restart")
+
+        actor2._run = crash  # type: ignore[method-assign]
+        await sup2._watch_child(spec, actor2)
+        assert actor2 not in sup2._restarting_actors
+
+    @pytest.mark.asyncio
+    async def test_stopping_mid_restart_all_and_backoff_exits_cleanly(self, monkeypatch):
+        spec1 = ChildSpec(StableWorker, restart=RestartType.PERMANENT)
+        spec2 = ChildSpec(StableWorker, restart=RestartType.PERMANENT)
+        sup = Supervisor()
+        sup.children_specs = [spec1, spec2]
+        a1, a2 = StableWorker(), StableWorker()
+        sup._children = [
+            (spec1, a1, asyncio.create_task(asyncio.sleep(10))),
+            (spec2, a2, asyncio.create_task(asyncio.sleep(10))),
+        ]
+        started: list[ChildSpec] = []
+
+        async def start_then_stop(spec: ChildSpec, *, previous_actor=None, preserve_inbox=False):
+            started.append(spec)
+            sup._stopping = True
+            return StableWorker()
+
+        monkeypatch.setattr(sup, "_start_child", start_then_stop)
+        await sup._restart_all()
+        assert started == [spec1]
+
+        sup2 = Supervisor()
+        spec = ChildSpec(StableWorker, restart=RestartType.PERMANENT)
+        sup2.children_specs = [spec]
+        actor = StableWorker()
+        sup2._children = [(spec, actor, asyncio.create_task(asyncio.sleep(10)))]
+
+        async def crash():
+            raise RuntimeError("boom")
+
+        async def sleep_and_stop(_delay: float):
+            sup2._stopping = True
+
+        actor._run = crash  # type: ignore[method-assign]
+        monkeypatch.setattr(supervisor_module, "_sleep", sleep_and_stop)
+        await sup2._watch_child(spec, actor)
+        # No restart occurred because supervisor stopped during backoff.
+        assert sup2._restart_counts.get(id(spec), 0) == 0
+
 
 # --- Temporary restart type ---
 
