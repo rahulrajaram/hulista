@@ -266,13 +266,9 @@ class Supervisor(Actor):
                 return
             if id(spec) in self._exhausted_specs or spec.restart == RestartType.TEMPORARY:
                 self._remove_child(old_actor)
-                self._restarting_actors.discard(old_actor)
                 continue
             self._notify_child_restart(spec)
-            try:
-                await self._start_child(spec, previous_actor=old_actor)
-            finally:
-                self._restarting_actors.discard(old_actor)
+            await self._start_child(spec, previous_actor=old_actor)
 
     async def _restart_rest(self, failed_spec: ChildSpec) -> None:
         """Restart the failed child and non-exhausted, non-TEMPORARY children started after it."""
@@ -301,17 +297,13 @@ class Supervisor(Actor):
                 return
             if id(spec) in self._exhausted_specs or spec.restart == RestartType.TEMPORARY:
                 self._remove_child(old_actor)
-                self._restarting_actors.discard(old_actor)
                 continue
             self._notify_child_restart(spec)
-            try:
-                await self._start_child(
-                    spec,
-                    previous_actor=old_actor,
-                    preserve_inbox=(spec is failed_spec and not old_actor._inbox._closed),
-                )
-            finally:
-                self._restarting_actors.discard(old_actor)
+            await self._start_child(
+                spec,
+                previous_actor=old_actor,
+                preserve_inbox=(spec is failed_spec and not old_actor._inbox._closed),
+            )
 
     async def on_message(self, message: Any) -> Any:
         """Forward messages to children or handle supervisor commands."""

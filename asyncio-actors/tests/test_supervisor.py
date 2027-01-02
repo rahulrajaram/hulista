@@ -389,7 +389,7 @@ class TestOneForOne:
         await sup._restart_all()
         assert started == [spec_perm]
         assert not any(a is a_temp for _, a, _ in sup._children)
-        assert len(sup._restarting_actors) == 0
+        assert a_temp not in sup._restarting_actors
 
     @pytest.mark.asyncio
     async def test_stopping_guards_and_restart_rest_skips_temporary(self, monkeypatch):
@@ -413,14 +413,30 @@ class TestOneForOne:
         assert started == [spec1]
         assert not any(a is a2 for _, a, _ in sup._children)
 
-        # _stopping suppresses _restart_all, _restart_rest, and _start_child.
+        # _stopping suppresses _restart_all, _restart_rest, and stop() calls at entry.
+        stop_calls: list[Actor] = []
+
+        async def record_stop() -> None:
+            stop_calls.append(a1)
+
+        a1.stop = record_stop  # type: ignore[method-assign]
+        sup._children = [(spec1, a1, asyncio.create_task(asyncio.sleep(10)))]
         sup._stopping = True
-        await sup._restart_all()
-        await sup._restart_rest(spec1)
-        assert started == [spec1]
+        try:
+            await sup._restart_all()
+            await sup._restart_rest(spec1)
+            assert started == [spec1]
+            assert stop_calls == []
+        finally:
+            for _, _, t in sup._children:
+                t.cancel()
+                try:
+                    await t
+                except asyncio.CancelledError:
+                    pass
 
     @pytest.mark.asyncio
-    async def test_start_child_rejects_when_stopping_and_watch_skips_restarting(self):
+    async def test_start_child_rejects_when_stopping_and_watch_skips_restarting(self, monkeypatch):
         sup = Supervisor()
         sup._stopping = True
         with pytest.raises(RuntimeError, match="Supervisor is stopping"):
@@ -438,7 +454,13 @@ class TestOneForOne:
         await sup2._watch_child(spec, actor)
         assert actor not in sup2._restarting_actors
 
-        # Crash path also skips restart when actor is marked restarting.
+        # Crash path skips immediately (no backoff sleep) when actor is marked restarting.
+        sleep_calls: list[float] = []
+
+        async def record_sleep(delay: float) -> None:
+            sleep_calls.append(delay)
+
+        monkeypatch.setattr(supervisor_module, "_sleep", record_sleep)
         actor2 = StableWorker()
         sup2._restarting_actors.add(actor2)
 
@@ -448,6 +470,7 @@ class TestOneForOne:
         actor2._run = crash  # type: ignore[method-assign]
         await sup2._watch_child(spec, actor2)
         assert actor2 not in sup2._restarting_actors
+        assert sleep_calls == []
 
     @pytest.mark.asyncio
     async def test_stopping_mid_restart_all_and_backoff_exits_cleanly(self, monkeypatch):
@@ -475,7 +498,8 @@ class TestOneForOne:
         spec = ChildSpec(StableWorker, restart=RestartType.PERMANENT)
         sup2.children_specs = [spec]
         actor = StableWorker()
-        sup2._children = [(spec, actor, asyncio.create_task(asyncio.sleep(10)))]
+        dummy_task = asyncio.create_task(asyncio.sleep(10))
+        sup2._children = [(spec, actor, dummy_task)]
 
         async def crash():
             raise RuntimeError("boom")
@@ -485,9 +509,16 @@ class TestOneForOne:
 
         actor._run = crash  # type: ignore[method-assign]
         monkeypatch.setattr(supervisor_module, "_sleep", sleep_and_stop)
-        await sup2._watch_child(spec, actor)
-        # No restart occurred because supervisor stopped during backoff.
-        assert sup2._restart_counts.get(id(spec), 0) == 0
+        try:
+            await sup2._watch_child(spec, actor)
+            # No restart occurred because supervisor stopped during backoff.
+            assert sup2._restart_counts.get(id(spec), 0) == 0
+        finally:
+            dummy_task.cancel()
+            try:
+                await dummy_task
+            except asyncio.CancelledError:
+                pass
 
 
 # --- Temporary restart type ---
