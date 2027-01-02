@@ -132,7 +132,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install repo tooling
-        run: uv pip install --system pyright pydantic
+        run: uv pip install --system pyright pydantic pytest pytest-asyncio
 
       - name: Pyright
         run: |
