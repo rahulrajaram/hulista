@@ -128,6 +128,9 @@ def test_drain_into_self_and_drop_oldest_with_waiter() -> None:
     self_inbox._queue.append(99)
     assert self_inbox.drain_into(self_inbox) == 0
     assert list(self_inbox._queue) == [99]
+    self_inbox.close()
+    with pytest.raises(RuntimeError, match="Target inbox is closed"):
+        self_inbox.drain_into(self_inbox)
 
     loop = asyncio.new_event_loop()
     try:

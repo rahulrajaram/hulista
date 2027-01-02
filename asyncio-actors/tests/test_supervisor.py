@@ -332,6 +332,65 @@ class TestOneForOne:
         assert started == [spec2]
         assert notified == [(spec2, 1)]
 
+    @pytest.mark.asyncio
+    async def test_permanent_clean_exit_loop_hits_max_restarts(self):
+        starts = 0
+        exhausted: list[str] = []
+
+        class ImmediateStopWorker(Actor):
+            async def on_start(self):
+                nonlocal starts
+                starts += 1
+                await self.stop()
+
+            async def on_message(self, msg):
+                return msg
+
+        class App(Supervisor):
+            strategy = SupervisorStrategy.ONE_FOR_ONE
+            max_restarts = 2
+            restart_window_seconds = 60.0
+            children_specs = [ChildSpec(ImmediateStopWorker, restart=RestartType.PERMANENT)]
+
+            def on_child_exhausted(self, spec: ChildSpec) -> None:
+                exhausted.append(spec.actor_cls.__name__)
+
+        sup = App()
+        task = asyncio.create_task(sup._run())
+        await asyncio.sleep(0.1)
+        assert starts == 3
+        assert exhausted == ["ImmediateStopWorker"]
+        assert sup.child_refs() == []
+        await sup.stop()
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+    @pytest.mark.asyncio
+    async def test_temporary_child_not_restarted_by_restart_all_and_removed(self, monkeypatch):
+        spec_temp = ChildSpec(StableWorker, restart=RestartType.TEMPORARY)
+        spec_perm = ChildSpec(StableWorker, restart=RestartType.PERMANENT)
+        sup = Supervisor()
+        sup.children_specs = [spec_temp, spec_perm]
+        a_temp, a_perm = StableWorker(), StableWorker()
+        sup._children = [
+            (spec_temp, a_temp, asyncio.create_task(asyncio.sleep(10))),
+            (spec_perm, a_perm, asyncio.create_task(asyncio.sleep(10))),
+        ]
+        started: list[ChildSpec] = []
+
+        async def fake_start(spec: ChildSpec, *, previous_actor=None, preserve_inbox=False):
+            started.append(spec)
+            return StableWorker()
+
+        monkeypatch.setattr(sup, "_start_child", fake_start)
+        await sup._restart_all()
+        assert started == [spec_perm]
+        assert not any(a is a_temp for _, a, _ in sup._children)
+        assert len(sup._restarting_actors) == 0
+
 
 # --- Temporary restart type ---
 

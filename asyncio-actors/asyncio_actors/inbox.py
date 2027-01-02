@@ -179,10 +179,10 @@ class Inbox(Generic[T]):
             RuntimeError: If *other* is closed.
             InboxFull: If *other* is full and its policy is not DROP_OLDEST.
         """
-        if other is self:
-            return 0
         if other._closed:
             raise RuntimeError("Target inbox is closed")
+        if other is self:
+            return 0
 
         count = 0
         try:
