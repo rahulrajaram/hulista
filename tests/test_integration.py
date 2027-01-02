@@ -106,8 +106,8 @@ class TestCollectorTaskGroupWithActors:
         from taskgroup_collect import CollectorTaskGroup
 
         class Doubler(Actor):
-            async def on_message(self, n: int) -> int:
-                return n * 2
+            async def on_message(self, message: int) -> int:  # pyright: ignore[reportIncompatibleMethodOverride]
+                return message * 2
 
         async with ActorSystem() as system:
             ref = await system.spawn(Doubler)
@@ -127,10 +127,10 @@ class TestCollectorTaskGroupWithActors:
         from taskgroup_collect import CollectorTaskGroup
 
         class FlakyWorker(Actor):
-            async def on_message(self, n: int) -> int:
-                if n == 3:
+            async def on_message(self, message: int) -> int:  # pyright: ignore[reportIncompatibleMethodOverride]
+                if message == 3:
                     raise ValueError("bad input")
-                return n * 10
+                return message * 10
 
             async def on_error(self, error):
                 return SupervisionStrategy.RESTART
@@ -339,8 +339,8 @@ class TestFullPipeline:
             async def on_start(self):
                 self.state = PersistentMap()
 
-            async def on_message(self, msg):
-                match msg:
+            async def on_message(self, message):
+                match message:
                     case Increment(key=k, amount=a):
                         current = self.state.get(k, 0)
                         self.state = self.state.set(k, current + a)

@@ -1,13 +1,16 @@
 """Tests for DispatchActor."""
+# pyright: reportAttributeAccessIssue=false, reportPrivateImportUsage=false
 from __future__ import annotations
 
 import asyncio
 import builtins
 import inspect
 import typing
+from typing import Any
 import pytest
 
 import asyncio_actors.dispatch_actor as dispatch_actor_module
+from asyncio_actors.actor import Actor
 from asyncio_actors.dispatch_actor import (
     _HandleMarker,
     _UNRESOLVED,
@@ -54,7 +57,7 @@ def spawn(actor_factory):
 
 
 class _SpawnCtx:
-    def __init__(self, factory):
+    def __init__(self, factory: type[Actor[Any]]) -> None:
         self._factory = factory
         self._system = None
         self.ref = None
@@ -66,6 +69,7 @@ class _SpawnCtx:
         return self
 
     async def __aexit__(self, *exc):
+        assert self._system is not None
         await self._system.__aexit__(*exc)
 
 
@@ -180,7 +184,7 @@ def test_exhaustiveness_raises_when_subtype_missing():
             message_type = Command
 
             @DispatchActor.handle
-            async def on_start(self, msg: StartCmd) -> str:
+            async def on_start_cmd(self, msg: StartCmd) -> str:
                 return "start"
             # StopCmd intentionally missing
 

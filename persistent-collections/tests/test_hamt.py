@@ -178,6 +178,7 @@ class TestBitmapNodeWithout:
         node, _ = EMPTY_BITMAP_NODE.assoc(0, h1, k1, 'v1')
         node, _ = node.assoc(0, h2, k2, 'v2')
         node2 = node.without(0, h1, k1)
+        assert node2 is not None
         with pytest.raises(KeyError):
             node2.find(0, h1, k1)
         assert node2.find(0, h2, k2) == 'v2'
@@ -207,6 +208,7 @@ class TestArrayNode:
         # Remove entries to get below threshold
         for i in range(6):
             node = node.without(0, i, i)
+            assert node is not None
         # Should have demoted back to BitmapNode
         assert isinstance(node, _BitmapNode)
 

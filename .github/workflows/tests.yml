@@ -132,12 +132,12 @@ jobs:
           python-version: "3.11"
 
       - name: Install repo tooling
-        run: uv pip install --system pyright pydantic
+        run: uv pip install --system pyright pydantic pytest pytest-asyncio
 
       - name: Pyright
         run: |
           PYTHONPATH="${{ github.workspace }}/asyncio-actors:${{ github.workspace }}/fp-combinators:${{ github.workspace }}/live-dispatch:${{ github.workspace }}/persistent-collections:${{ github.workspace }}/sealed-typing:${{ github.workspace }}/taskgroup-collect:${{ github.workspace }}/with-update:${{ github.workspace }}/hulista" \
-          pyright asyncio-actors/asyncio_actors fp-combinators/fp_combinators live-dispatch/live_dispatch persistent-collections/persistent_collections sealed-typing/sealed_typing taskgroup-collect/taskgroup_collect with-update/with_update hulista/hulista
+          pyright asyncio-actors/asyncio_actors fp-combinators/fp_combinators live-dispatch/live_dispatch persistent-collections/persistent_collections sealed-typing/sealed_typing taskgroup-collect/taskgroup_collect with-update/with_update hulista/hulista asyncio-actors/tests fp-combinators/tests hulista/tests live-dispatch/tests persistent-collections/tests sealed-typing/tests taskgroup-collect/tests with-update/tests tests
 
   security:
     runs-on: ubuntu-latest

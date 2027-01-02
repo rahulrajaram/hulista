@@ -32,7 +32,7 @@ class _FakeSubnode:
 
 
 def test_array_node_find_and_assoc_variants() -> None:
-    array = [None] * 32
+    array: list[object] = [None] * 32
     array[1] = ("a", 1)
     array[2] = _FakeSubnode(items_result=(("b", 2),))
     node = _ArrayNode(2, array)
@@ -63,7 +63,7 @@ def test_array_node_find_and_assoc_variants() -> None:
 
 def test_array_node_without_and_pack() -> None:
     subnode = _BitmapNode(1, ("b", 2))
-    array = [None] * 32
+    array: list[object] = [None] * 32
     array[1] = ("a", 1)
     array[2] = subnode
 

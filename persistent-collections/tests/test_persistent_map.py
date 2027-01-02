@@ -383,17 +383,17 @@ class TestImmutability:
     def test_setattr_raises(self):
         m = PersistentMap()
         with pytest.raises(AttributeError, match="immutable"):
-            m.foo = 'bar'
+            m.foo = 'bar'  # pyright: ignore[reportAttributeAccessIssue]
 
     def test_delattr_raises(self):
         m = PersistentMap()
         with pytest.raises(AttributeError, match="immutable"):
-            del m._root
+            del m._root  # pyright: ignore[reportAttributeAccessIssue]
 
     def test_no_item_assignment(self):
         m = PersistentMap()
         with pytest.raises((AttributeError, TypeError)):
-            m['key'] = 'value'  # Mapping ABC does not support item assignment
+            m['key'] = 'value'  # pyright: ignore[reportIndexIssue]  # Mapping ABC does not support item assignment
 
     def test_set_does_not_mutate_original(self):
         m1 = PersistentMap.from_dict({'a': 1})

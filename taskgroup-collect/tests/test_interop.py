@@ -99,12 +99,14 @@ class TestOutcomesToResults:
     def test_all_success(self) -> None:
         outcomes = [Success(i) for i in range(4)]
         results = outcomes_to_results(outcomes)
-        assert all(isinstance(r, Ok) for r in results)
-        assert [r.value for r in results] == [0, 1, 2, 3]
+        ok_values = [r.value for r in results if isinstance(r, Ok)]
+        assert len(ok_values) == 4
+        assert ok_values == [0, 1, 2, 3]
 
     def test_all_failures(self) -> None:
         exceptions = [RuntimeError(str(i)) for i in range(3)]
         outcomes = [Failure(e) for e in exceptions]
         results = outcomes_to_results(outcomes)
-        assert all(isinstance(r, Err) for r in results)
-        assert [r.error for r in results] == exceptions
+        err_values = [r.error for r in results if isinstance(r, Err)]
+        assert len(err_values) == 3
+        assert err_values == exceptions

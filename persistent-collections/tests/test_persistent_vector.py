@@ -1,4 +1,5 @@
 """Comprehensive tests for PersistentVector."""
+# pyright: reportAttributeAccessIssue=false
 from __future__ import annotations
 
 import collections.abc
@@ -425,7 +426,7 @@ class TestConcat:
 
     def test_add_unsupported_type_returns_not_implemented(self):
         v = PersistentVector([1, 2])
-        result = v.__add__("string")
+        result = v.__add__("string")  # pyright: ignore[reportArgumentType]
         assert result is NotImplemented
 
 

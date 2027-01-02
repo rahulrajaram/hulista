@@ -15,7 +15,10 @@ def test_pipe_no_funcs():
 
 
 def test_compose_basic():
-    f = compose(str, lambda x: x + 1)
+    def inc(x: int) -> int:
+        return x + 1
+
+    f = compose(str, inc)
     assert f(5) == "6"
 
 

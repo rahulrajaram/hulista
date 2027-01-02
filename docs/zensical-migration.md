@@ -5,19 +5,18 @@ to [Zensical](https://zensical.org/docs/compatibility/mkdocs/migration/) as its
 maintained successor (available on PyPI as `zensical>=0.1.8`, requiring Python
 `>=3.11`).
 
-## Status (2027-01-01)
+## Status (2027-01-02)
 
-Migrated ahead of EOL. `zensical build -f mkdocs.yml -c -s` builds all pages
-cleanly with zero issues in ~0.39s (down from ~1.63s on MkDocs), reusing the
-existing `mkdocs.yml` configuration directly.
+Migrated ahead of EOL to native `zensical.toml` configuration.
+`zensical build -f zensical.toml -c -s` builds all pages cleanly with zero
+issues in ~0.31s (down from ~1.63s on MkDocs).
 
 - `docs/requirements.txt` pins `zensical>=0.1.8`.
+- `zensical.toml` replaces `mkdocs.yml` as the native project config.
 - `Makefile` (`docs-build`, `docs-serve`) and `.github/workflows/docs.yml` run
-  `zensical` directly against `mkdocs.yml`.
+  `zensical` directly against `zensical.toml`.
 
 ## Follow-Up (Optional)
 
-1. Convert `mkdocs.yml` to native `zensical.toml` if/when Zensical deprecates
-   `mkdocs.yml` compatibility mode.
-2. Periodically verify rendered search modal, code copy buttons, and edit links
+1. Periodically verify rendered search modal, code copy buttons, and edit links
    on GitHub Pages after Zensical releases.

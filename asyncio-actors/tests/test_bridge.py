@@ -168,7 +168,7 @@ def test_call_wait_type_error_propagated(bridge_and_loop):
     bridge, loop = bridge_and_loop
 
     async def bad_types():
-        return 1 + "string"
+        return 1 + "string"  # pyright: ignore[reportOperatorIssue]
 
     with pytest.raises(TypeError):
         bridge.call_wait(bad_types)

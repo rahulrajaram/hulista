@@ -1,4 +1,5 @@
 """Tests for CircuitBreaker."""
+# pyright: reportPrivateImportUsage=false
 from __future__ import annotations
 
 import pytest

@@ -114,12 +114,14 @@ class TestConcurrencyLimit:
                 await asyncio.sleep(0.01)
                 raise RuntimeError("x")
 
+            tg: CollectorTaskGroup | None = None
             with pytest.raises(BaseExceptionGroup):
                 async with CollectorTaskGroup(limit=1) as tg:
                     tg.create_task(ok(1))
                     tg.create_task(fail())
                     tg.create_task(ok(3))
 
+            assert tg is not None
             outcomes = tg.outcomes()
             assert outcomes[0].is_ok and outcomes[0].unwrap() == 1
             assert outcomes[1].is_err

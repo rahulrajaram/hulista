@@ -67,7 +67,7 @@ from taskgroup_collect import (
 # Updatable records
 from with_update import updatable, with_update
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     # persistent-collections

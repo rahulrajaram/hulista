@@ -60,7 +60,7 @@ class TestSealedDecorator:
 
     def test_sealed_on_non_class_raises(self):
         with pytest.raises(TypeError, match="can only be applied to classes"):
-            sealed(42)
+            sealed(42)  # pyright: ignore[reportCallIssue, reportArgumentType]
 
 
 class TestAssertExhaustive:

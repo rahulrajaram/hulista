@@ -91,12 +91,14 @@ class TestOutcomesMethod:
             await asyncio.sleep(0)
             raise ValueError(msg)
 
+        tg: CollectorTaskGroup | None = None
         with pytest.raises(BaseExceptionGroup):
             async with CollectorTaskGroup() as tg:
                 tg.create_task(ok(1))
                 tg.create_task(fail("boom"))
                 tg.create_task(ok(3))
 
+        assert tg is not None
         return tg.outcomes()
 
     def test_mixed_success_failure_order(self) -> None:
@@ -135,11 +137,13 @@ class TestOutcomesMethod:
             await asyncio.sleep(0)
             raise RuntimeError(msg)
 
+        tg: CollectorTaskGroup | None = None
         with pytest.raises(BaseExceptionGroup):
             async with CollectorTaskGroup() as tg:
                 tg.create_task(fail("a"))
                 tg.create_task(fail("b"))
 
+        assert tg is not None
         return tg.outcomes()
 
     def test_all_failure(self) -> None:
@@ -167,3 +171,20 @@ class TestOutcomesMethod:
         o1_copy = list(o1)
         o1.clear()
         assert o1_copy  # copy was not affected by mutating o1
+
+    def test_cancelled_task_recorded_as_failure(self) -> None:
+        async def _run() -> list[TaskOutcome[int]]:
+            async def slow() -> int:
+                await asyncio.sleep(10)
+                return 1
+
+            async with CollectorTaskGroup() as tg:
+                t = tg.create_task(slow())
+                await asyncio.sleep(0)
+                t.cancel()
+            return tg.outcomes()
+
+        outcomes = asyncio.run(_run())
+        assert len(outcomes) == 1
+        assert isinstance(outcomes[0], Failure)
+        assert isinstance(outcomes[0].unwrap_err(), asyncio.CancelledError)

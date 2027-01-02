@@ -107,6 +107,9 @@ class TestResultAccess:
             await asyncio.sleep(0.01)
             raise ValueError("oops")
 
+        t1: asyncio.Task[int] | None = None
+        t2: asyncio.Task[int] | None = None
+        t3: asyncio.Task[int] | None = None
         with pytest.raises(BaseExceptionGroup):
             async with CollectorTaskGroup() as tg:
                 t1 = tg.create_task(compute(5))
@@ -114,10 +117,10 @@ class TestResultAccess:
                 t3 = tg.create_task(compute(10))
 
         # Successful tasks have results.
-        assert t1.result() == 10
-        assert t3.result() == 20
+        assert t1 is not None and t1.result() == 10
+        assert t3 is not None and t3.result() == 20
         # Failed task has exception.
-        assert isinstance(t2.exception(), ValueError)
+        assert t2 is not None and isinstance(t2.exception(), ValueError)
 
     def test_result_access(self):
         asyncio.run(self._run())
@@ -276,6 +279,7 @@ class TestExternalCancellation:
 
         async def scenario():
             parent = asyncio.current_task()
+            assert parent is not None
 
             async def cancel_parent():
                 await asyncio.sleep(0.01)
@@ -301,6 +305,7 @@ class TestCancellationAndErrorPrecedence:
     @staticmethod
     async def _run():
         parent = asyncio.current_task()
+        assert parent is not None
 
         async def fail():
             await asyncio.sleep(0.01)

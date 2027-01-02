@@ -160,7 +160,7 @@ def test_register_rejects_unresolved_forward_ref():
 
     with pytest.raises(TypeError, match="could not resolve runtime annotations"):
         @d.register
-        def handle(x: "DoesNotExist") -> str:  # noqa: F821
+        def handle(x: "DoesNotExist") -> str:  # noqa: F821  # pyright: ignore[reportUndefinedVariable]
             return "bad"
 
 
@@ -589,3 +589,19 @@ def test_verify_exhaustive_partial_coverage():
     # Missing Scroll
     with pytest.raises(TypeError, match="Scroll"):
         d.verify_exhaustive(_Event)
+
+
+def test_register_higher_priority_invalidates_dispatch_cache():
+    d = Dispatcher("cache-invalidation")
+
+    @d.register(priority=0)
+    def low(x: int) -> str:
+        return "low"
+
+    assert d(1) == "low"
+
+    @d.register(priority=10)
+    def high(x: int) -> str:
+        return "high"
+
+    assert d(1) == "high"

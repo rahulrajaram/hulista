@@ -110,6 +110,40 @@ class CollectorTaskGroup:
             self._base_error = None
             exc = None
 
+    async def _wait_for_tasks(
+        self,
+        propagate_cancellation_error: BaseException | None,
+    ) -> BaseException | None:
+        while self._tasks:
+            if self._on_completed_fut is None:
+                self._on_completed_fut = self._loop.create_future()  # type: ignore[union-attr]
+            try:
+                await self._on_completed_fut
+            except asyncio.CancelledError as ex:
+                if not self._aborting:
+                    propagate_cancellation_error = ex
+                    self._abort()
+            self._on_completed_fut = None
+
+        if self._tasks:
+            raise RuntimeError("CollectorTaskGroup failed to drain all tasks before exit")
+
+        return propagate_cancellation_error
+
+    def _build_outcomes(self) -> list[TaskOutcome[Any]]:
+        outcomes: list[TaskOutcome[Any]] = []
+        for task in self._task_order:
+            if task.cancelled():
+                # Treat a cancelled task as a Failure with CancelledError.
+                outcomes.append(Failure(asyncio.CancelledError()))
+            else:
+                task_exc = task.exception()
+                if task_exc is not None:
+                    outcomes.append(Failure(task_exc))
+                else:
+                    outcomes.append(Success(task.result()))
+        return outcomes
+
     async def _aexit(
         self,
         et: type[BaseException] | None,
@@ -127,38 +161,17 @@ class CollectorTaskGroup:
         else:
             propagate_cancellation_error = None
 
-        if et is not None:
-            if not self._aborting:
-                # Parent is being cancelled or raised — abort children.
-                self._abort()
+        if et is not None and not self._aborting:
+            # Parent is being cancelled or raised — abort children.
+            self._abort()
 
         # Wait for all tasks to finish.
-        while self._tasks:
-            if self._on_completed_fut is None:
-                self._on_completed_fut = self._loop.create_future()  # type: ignore[union-attr]
-            try:
-                await self._on_completed_fut
-            except asyncio.CancelledError as ex:
-                if not self._aborting:
-                    propagate_cancellation_error = ex
-                    self._abort()
-            self._on_completed_fut = None
-
-        if self._tasks:
-            raise RuntimeError("CollectorTaskGroup failed to drain all tasks before exit")
+        propagate_cancellation_error = await self._wait_for_tasks(
+            propagate_cancellation_error
+        )
 
         # Build the outcomes list in creation order before clearing state.
-        self._outcomes_result = []
-        for task in self._task_order:
-            if task.cancelled():
-                # Treat a cancelled task as a Failure with CancelledError.
-                self._outcomes_result.append(
-                    Failure(asyncio.CancelledError())
-                )
-            elif task.exception() is not None:
-                self._outcomes_result.append(Failure(task.exception()))  # type: ignore[arg-type]
-            else:
-                self._outcomes_result.append(Success(task.result()))
+        self._outcomes_result = self._build_outcomes()
 
         if self._base_error is not None:
             try:

@@ -6,6 +6,7 @@ Feature 3 — ActorRef.watch()
 Feature 4 — Public Actor.receive()
 Feature 5 — Envelope metadata
 """
+# pyright: reportAttributeAccessIssue=false
 from __future__ import annotations
 
 import asyncio

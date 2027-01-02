@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 
 import pytest
 
@@ -289,11 +290,11 @@ class TestTraverseAll:
         assert result == Ok([0, 1, 2, 3])
 
     def test_err_from_generator_short_circuits(self):
-        def gen() -> Result[int, str]:  # type: ignore[misc]
+        def gen() -> Iterator[Result[int, str]]:
             # yields Ok(0), Err('stop'), Ok(2) — but third should never be seen
-            yield Ok(0)  # type: ignore[misc]
-            yield Err("stop")  # type: ignore[misc]
-            yield Ok(2)  # type: ignore[misc]
+            yield Ok(0)
+            yield Err("stop")
+            yield Ok(2)
 
         result = sequence(gen())
         assert result == Err("stop")
